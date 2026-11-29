@@ -46,6 +46,16 @@ const FALSE_POSITIVE_VALUES = [
     "cedzlabs_cookie_consent_v2",
     "career-agent-v2-migrated-v1",
     "has_shown_chrome_browser_toast",
+    "GOOGLE_GENERATIVE_AI_API_KEY",
+    "ANTHROPIC_API_KEY",
+    "DEEPSEEK_API_KEY",
+    "TOGETHER_API_KEY",
+    "PERPLEXITY_API_KEY",
+    "FIREWORKS_API_KEY",
+    "HUGGINGFACE_API_KEY",
+    "MOONSHOT_API_KEY",
+    "DEEPINFRA_API_KEY",
+    "CEREBRAS_API_KEY",
 ];
 
 const SECRET_PATTERNS = [
