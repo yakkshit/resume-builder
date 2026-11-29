@@ -155,6 +155,18 @@ export default function ProfileDashboardPage() {
   const [activeTab, setActiveTab] = useState<string>("profile");
   const [searchQuery, setSearchQuery] = useState<string>("");
 
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const tabParam = params.get("tab");
+      if (tabParam === "api-keys" || tabParam === "keys") {
+        setActiveTab("keys");
+      } else if (tabParam) {
+        setActiveTab(tabParam);
+      }
+    }
+  }, []);
+
   // Personal AI Blob Companion Style State
   const [blobShape, setBlobShape] = useState<PersonaShape>("jelly");
   const [blobVariant, setBlobVariant] = useState<PersonaVariant>("theme");

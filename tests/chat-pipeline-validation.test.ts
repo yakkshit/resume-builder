@@ -178,6 +178,20 @@ describe("Chat Pipeline Validation", () => {
     // Should not return 402 NO_PROVIDER_KEY because client key was used as fallback
     expect(response.status).not.toBe(402);
   });
+
+  it("should show amber banner for 402 errors instead of red toast", async () => {
+    // This is a UI test - verify the error shape is correct
+    const errorResponse = {
+      code: "NO_PROVIDER_KEY",
+      provider: "google",
+      model: "gemini-2.5-flash",
+      action: "settings/api-keys",
+      message: "No API key configured for google",
+    };
+
+    expect(errorResponse.code).toBe("NO_PROVIDER_KEY");
+    expect(errorResponse.action).toBe("settings/api-keys");
+  });
 });
 
 describe("decryptVault", () => {

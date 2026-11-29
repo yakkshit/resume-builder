@@ -61,6 +61,7 @@ import { MarkdownRenderer } from "./markdown-renderer";
 import { ComponentRenderer } from "./component-renderer";
 import { UserMenu } from "@/components/auth/user-menu";
 import { useChatSettings, ChatMessage, AVAILABLE_MODELS, type ChatSettings } from "./chat-store";
+import { resolveProvider, PROVIDER_CONFIG } from "@/lib/chat-models";
 import {
     HF_CUSTOM_HUB_MODEL_ID,
     OPENAI_COMPAT_CHAT_MODEL_ID,
@@ -126,6 +127,61 @@ const panelLoading = () => (
         Loading...
     </div>
 );
+
+export function readChatGlobalProfile(): Record<string, unknown> | null {
+    if (typeof window === "undefined") return null;
+    try {
+        const raw = tryLocalStorageGet("ai-chat-profile");
+        if (!raw) return null;
+        const p = JSON.parse(raw) as unknown;
+        return p && typeof p === "object" && !Array.isArray(p) ? (p as Record<string, unknown>) : null;
+    } catch {
+        return null;
+    }
+}
+
+function ChatInlineErrorBanner({ error, router }: { error: any; router: any }) {
+    if (!error) return null;
+    const isNoProviderKey = error.code === "NO_PROVIDER_KEY";
+    const isNoModel = error.code === "NO_MODEL_AVAILABLE";
+
+    if (!isNoProviderKey && !isNoModel) return null;
+
+    return (
+        <div className="bg-amber-900/20 border border-amber-700/50 rounded-lg p-4 my-4 mx-auto max-w-2xl w-full">
+            <div className="flex items-start gap-3">
+                <div className="flex-shrink-0">
+                    <svg className="h-5 w-5 text-amber-400" viewBox="0 0 20 20" fill="currentColor">
+                        <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+                    </svg>
+                </div>
+                <div className="flex-1">
+                    <h3 className="text-sm font-medium text-amber-200">
+                        {isNoProviderKey ? "No API Key Configured" : "No AI Model Available"}
+                    </h3>
+                    <p className="mt-1 text-sm text-amber-100/80">
+                        {error.message ||
+                            (isNoProviderKey
+                                ? `No API key configured for ${error.provider || "selected provider"}. Please add one to start chatting.`
+                                : "Please configure at least one AI provider to start chatting.")}
+                    </p>
+                    <div className="mt-3">
+                        <button
+                            type="button"
+                            onClick={() => router.push("/profile?tab=api-keys")}
+                            className="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-md text-amber-900 bg-amber-400 hover:bg-amber-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-amber-500 transition-colors"
+                        >
+                            {isNoProviderKey ? "Open Settings" : "Configure Providers"}
+                            <svg className="ml-1.5 h-3 w-3" viewBox="0 0 20 20" fill="currentColor">
+                                <path fillRule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clipRule="evenodd" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+}
 
 const ChatSidebar = dynamic(() => import("./sidebar").then((m) => m.ChatSidebar), { loading: panelLoading });
 const ChatOnboarding = dynamic(() => import("./chat-onboarding").then((m) => m.ChatOnboarding), {
@@ -761,8 +817,14 @@ function MessageBubble({
     onDockToChat?: () => void;
 }) {
     const isUser = message.role === "user";
+    const router = useRouter();
     const [hovering, setHovering] = useState(false);
     const content = getTextContent(message) ?? "";
+
+    const streamError =
+        (message as any).error?.code === "INVALID_API_KEY"
+            ? (message as any).error
+            : (message as any).parts?.find((p: any) => p.type === "error" && p.error?.code === "INVALID_API_KEY")?.error;
 
     const cotResult = useMemo(
         () => (!isUser ? parseChainOfThought(content, isStreaming) : null),
@@ -954,7 +1016,23 @@ function MessageBubble({
                             )}
                         </div>
                     ) : (
-                        <MarkdownRenderer content={renderedText} />
+                        <>
+                            {renderedText && <MarkdownRenderer content={renderedText} />}
+                            {streamError?.code === "INVALID_API_KEY" && (
+                                <div className="bg-amber-900/20 border border-amber-700/50 rounded-lg p-3 my-2 w-full">
+                                    <p className="text-sm text-amber-200">
+                                        {streamError.message || "Your API key is invalid or expired. Please update it in Settings → API Keys."}
+                                    </p>
+                                    <button
+                                        type="button"
+                                        onClick={() => router.push("/profile?tab=api-keys")}
+                                        className="mt-2 text-xs text-amber-400 hover:text-amber-300 underline font-medium inline-flex items-center gap-1"
+                                    >
+                                        Update API Key →
+                                    </button>
+                                </div>
+                            )}
+                        </>
                     )}
                     {isStreaming && (
                         <span className="inline-block w-2 h-4 ml-1 bg-current opacity-70 animate-pulse align-text-bottom" />
@@ -1147,6 +1225,35 @@ function ChatInput({
         }
         return Array.from(map.entries()).map(([provider, models]) => ({ provider, models }));
     }, [capabilityFilter]);
+
+    const hasConfiguredKey = useCallback((modelVal: string) => {
+        const provider = resolveProvider(modelVal);
+        // Keyless / local offline providers don't need external API keys
+        if (
+            provider === "ollama" ||
+            provider === "fcukoff-ai" ||
+            provider === "lingo-ai" ||
+            modelVal === "ollama-local" ||
+            modelVal === "cedz-hr-qwen" ||
+            modelVal === "lingo-ai"
+        ) {
+            return true;
+        }
+
+        const providerKeys = loadProviderKeys() as Record<string, string | undefined>;
+        const chatProfile = readChatGlobalProfile();
+        const profileKeys = ((chatProfile && typeof chatProfile === "object" && (chatProfile as any).apiKeys) || {}) as Record<string, string | undefined>;
+
+        if (settings.apiKey) return true;
+        if (providerKeys[provider] || profileKeys[provider]) return true;
+        if (
+            (provider === "google" || provider === "gemini") &&
+            (providerKeys.google || providerKeys.gemini || profileKeys.google || profileKeys.gemini)
+        ) {
+            return true;
+        }
+        return false;
+    }, [settings.apiKey]);
 
     const isWebSearchActive = activeTools.includes("web-search");
 
@@ -1490,27 +1597,42 @@ function ChatInput({
                                             heading={grp.provider}
                                             className="text-[11px] text-neutral-400 px-1 py-1 font-semibold uppercase tracking-wider"
                                         >
-                                            {grp.models.map((m) => (
-                                                <ModelSelectorItem
-                                                    key={m.value}
-                                                    value={`${m.label} ${m.provider} ${m.value}`}
-                                                    onSelect={() => {
-                                                        onModelChange(m.value);
-                                                        setModelMenuOpen(false);
-                                                    }}
-                                                    className={cn(
-                                                        "flex items-center gap-2.5 px-3 py-2 text-xs rounded-xl cursor-pointer transition-colors my-0.5 group",
-                                                        m.value === model
-                                                            ? "bg-white/15 text-white font-medium shadow-sm"
-                                                            : "text-neutral-300 hover:bg-white/10 hover:text-white"
-                                                    )}
-                                                >
-                                                    <ModelSelectorLogo provider={m.provider} className="size-3.5" />
-                                                    <ModelSelectorName className="text-xs truncate">{m.label}</ModelSelectorName>
-                                                    <ModelCapabilityIcons modelId={m.value} size="xs" className="ml-auto shrink-0 mr-1" />
-                                                    {m.value === model && <Check className="size-3.5 text-indigo-400 ml-1 shrink-0" />}
-                                                </ModelSelectorItem>
-                                            ))}
+                                            {grp.models.map((m) => {
+                                                const isConfigured = hasConfiguredKey(m.value);
+                                                const resolvedProv = resolveProvider(m.value);
+                                                return (
+                                                    <ModelSelectorItem
+                                                        key={m.value}
+                                                        value={`${m.label} ${m.provider} ${m.value}`}
+                                                        onSelect={() => {
+                                                            if (!isConfigured) return;
+                                                            onModelChange(m.value);
+                                                            setModelMenuOpen(false);
+                                                        }}
+                                                        title={!isConfigured ? `No API key configured for ${resolvedProv}` : undefined}
+                                                        className={cn(
+                                                            "flex items-center gap-2.5 px-3 py-2 text-xs rounded-xl transition-colors my-0.5 group",
+                                                            isConfigured
+                                                                ? m.value === model
+                                                                    ? "bg-white/15 text-white font-medium shadow-sm cursor-pointer"
+                                                                    : "text-neutral-300 hover:bg-white/10 hover:text-white cursor-pointer"
+                                                                : "opacity-50 cursor-not-allowed text-gray-500 hover:bg-transparent"
+                                                        )}
+                                                    >
+                                                        <ModelSelectorLogo provider={m.provider} className="size-3.5" />
+                                                        <ModelSelectorName className="text-xs truncate flex items-center gap-1.5">
+                                                            <span>{m.label}</span>
+                                                            {!isConfigured && (
+                                                                <svg className="h-3 w-3 text-gray-500 shrink-0 inline-block" viewBox="0 0 20 20" fill="currentColor">
+                                                                    <path fillRule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clipRule="evenodd" />
+                                                                </svg>
+                                                            )}
+                                                        </ModelSelectorName>
+                                                        <ModelCapabilityIcons modelId={m.value} size="xs" className="ml-auto shrink-0 mr-1" />
+                                                        {m.value === model && <Check className="size-3.5 text-indigo-400 ml-1 shrink-0" />}
+                                                    </ModelSelectorItem>
+                                                );
+                                            })}
                                         </ModelSelectorGroup>
                                     ))}
                                 </ModelSelectorList>
@@ -2143,18 +2265,6 @@ export default function AICareerAssistantChat() {
         }
     }
 
-    const readChatGlobalProfile = (): Record<string, unknown> | null => {
-        if (typeof window === "undefined") return null;
-        try {
-            const raw = tryLocalStorageGet("ai-chat-profile");
-            if (!raw) return null;
-            const p = JSON.parse(raw) as unknown;
-            return p && typeof p === "object" && !Array.isArray(p) ? (p as Record<string, unknown>) : null;
-        } catch {
-            return null;
-        }
-    };
-
     // Ref so the transport closure always reads fresh settings and user
     const settingsRef = useRef(settings);
     settingsRef.current = settings;
@@ -2351,9 +2461,31 @@ export default function AICareerAssistantChat() {
             };
             },
         }),
-        onError: (err) => {
+        onError: (err: any) => {
             console.error("Chat error:", err);
+            let parsedErr: any = err;
+            try {
+                if (err?.message) {
+                    const p = JSON.parse(err.message);
+                    if (p && typeof p === "object") parsedErr = p;
+                }
+            } catch {}
+
+            // Don't show red toast for known, handled errors
+            if (
+                parsedErr?.code === "NO_PROVIDER_KEY" ||
+                parsedErr?.code === "NO_MODEL_AVAILABLE" ||
+                err?.code === "NO_PROVIDER_KEY" ||
+                err?.code === "NO_MODEL_AVAILABLE"
+            ) {
+                // These are handled by the inline banner
+                return;
+            }
+
             const msg = (err?.message ?? "").toLowerCase();
+            if (msg.includes("no_provider_key") || msg.includes("no_model_available")) {
+                return;
+            }
             if (msg.includes("invalid model") || msg.includes("not configured")) {
                 showToast("warning", "This chat model is not supported or is misconfigured. Pick another model in the composer.");
                 return;
@@ -2370,9 +2502,28 @@ export default function AICareerAssistantChat() {
                 );
                 return;
             }
-            showToast("error", `AI error: ${err.message?.slice(0, 80) ?? "Unknown error"}`);
+            showToast("error", "AI error: Failed to generate response");
         },
     });
+
+    const parsedChatError = useMemo(() => {
+        if (!error) return null;
+        if ((error as any).code) return error as any;
+        try {
+            const parsed = JSON.parse(error.message);
+            if (parsed && typeof parsed === "object" && parsed.code) {
+                return parsed;
+            }
+        } catch {}
+        const msg = (error.message ?? "").toLowerCase();
+        if (msg.includes("no_provider_key")) {
+            return { code: "NO_PROVIDER_KEY", message: error.message };
+        }
+        if (msg.includes("no_model_available")) {
+            return { code: "NO_MODEL_AVAILABLE", message: error.message };
+        }
+        return error as any;
+    }, [error]);
 
     const lastMergedAssistantIdRef = useRef<string | null>(null);
     const resumeCvHintShownForAssistantIdRef = useRef<string | null>(null);
@@ -2922,7 +3073,7 @@ export default function AICareerAssistantChat() {
                 />
 
                 {/* Error banner */}
-                {error && (
+                {error && parsedChatError?.code !== "NO_PROVIDER_KEY" && parsedChatError?.code !== "NO_MODEL_AVAILABLE" && (
                     <div className="fixed top-14 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 bg-destructive/10 border border-destructive/30 text-destructive rounded-xl px-4 py-2 text-xs shadow-lg">
                         <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
                         <span>{error.message?.slice(0, 120) ?? "An error occurred"}</span>
@@ -3130,6 +3281,9 @@ export default function AICareerAssistantChat() {
                                                     )}
                                                 </React.Fragment>
                                             ))}
+
+                                            {/* Inline Banner for 402 / Unconfigured Errors */}
+                                            <ChatInlineErrorBanner error={parsedChatError} router={router} />
 
                                             {/* Animated Thinking Indicator */}
                                             <AnimatePresence>
@@ -3410,6 +3564,9 @@ export default function AICareerAssistantChat() {
                                             )}
                                         </React.Fragment>
                                     ))}
+
+                                    {/* Inline Banner for 402 / Unconfigured Errors */}
+                                    <ChatInlineErrorBanner error={parsedChatError} router={router} />
 
                                     {/* Animated Thinking Indicator */}
                                     <AnimatePresence>
