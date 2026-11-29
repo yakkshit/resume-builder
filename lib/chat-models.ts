@@ -393,3 +393,53 @@ export function getDefaultModel(configuredProviders?: string[]): string | null {
   }
   return null;
 }
+
+/**
+ * Resolves the lowercase provider identifier for a given model string.
+ */
+export function resolveProvider(modelName?: unknown): string {
+  if (typeof modelName !== "string" || !modelName.trim()) {
+    return "google";
+  }
+  const raw = modelName.trim();
+  const found = AVAILABLE_MODELS.find(
+    (m) => m.value.toLowerCase() === raw.toLowerCase()
+  );
+  if (found) {
+    const p = found.provider.toLowerCase();
+    if (p.includes("google") || p.includes("vertex")) return "google";
+    if (p.includes("openai")) return "openai";
+    if (p.includes("anthropic")) return "anthropic";
+    if (p.includes("deepseek")) return "deepseek";
+    if (p.includes("groq")) return "groq";
+    if (p.includes("mistral")) return "mistral";
+    if (p.includes("xai")) return "xai";
+    if (p.includes("together")) return "together";
+    if (p.includes("cohere")) return "cohere";
+    if (p.includes("perplexity")) return "perplexity";
+    if (p.includes("fireworks")) return "fireworks";
+    if (p.includes("hugging")) return "huggingface";
+    if (p.includes("moonshot")) return "moonshot";
+    if (p.includes("alibaba")) return "alibaba";
+    if (p.includes("deepinfra")) return "deepinfra";
+    if (p.includes("cerebras")) return "cerebras";
+    if (p.includes("baseten")) return "baseten";
+    if (p.includes("ollama")) return "ollama";
+    if (p.includes("fcukoff")) return "fcukoff-ai";
+    return p;
+  }
+  const lower = raw.toLowerCase();
+  if (lower.startsWith("gemini") || lower.startsWith("vertex")) return "google";
+  if (lower.startsWith("gpt") || lower.startsWith("o1") || lower.startsWith("o3") || lower.startsWith("o4") || lower.startsWith("chatgpt")) return "openai";
+  if (lower.startsWith("claude")) return "anthropic";
+  if (lower.includes("deepseek")) return "deepseek";
+  if (lower.includes("groq") || lower.includes("llama")) return "groq";
+  if (lower.includes("mistral") || lower.includes("pixtral")) return "mistral";
+  if (lower.includes("grok") || lower.includes("xai")) return "xai";
+  if (lower.includes("together")) return "together";
+  if (lower.includes("cohere") || lower.includes("command")) return "cohere";
+  if (lower.includes("perplexity") || lower.includes("sonar")) return "perplexity";
+  if (lower.includes("fireworks")) return "fireworks";
+  if (lower.includes("huggingface") || lower.includes("hf")) return "huggingface";
+  return "google";
+}

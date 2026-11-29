@@ -3,8 +3,8 @@ import { InferenceClient } from "@huggingface/inference"
 import { GoogleGenAI } from "@google/genai"
 import { createUIMessageStream, createUIMessageStreamResponse, generateId } from 'ai'
 import mime from "mime"
-import type { NextRequest } from "next/server"
-import { DEFAULT_CHAT_MODEL } from "@/lib/chat-models"
+import { NextResponse, type NextRequest } from "next/server"
+import { DEFAULT_CHAT_MODEL, getDefaultModel, PROVIDER_CONFIG, resolveProvider } from "@/lib/chat-models"
 import { performWebSearch, type WebSearchResponse } from "@/lib/web-search"
 import { resilientScrape, type ScraperExecutionPlan } from "@/lib/scrapers/resilient-scraper"
 import { extractKnowledgeGraph } from "@/lib/graph-rag/extractor"
@@ -33,14 +33,48 @@ function clipForPrompt(value: string | undefined, maxChars: number): string {
 function streamTextToResponse(
   produce: (write: (text: string) => void) => Promise<void>,
   originalMessages?: unknown[],
+  providerName: string = "google",
 ): Response {
   const textId = generateId()
   const stream = createUIMessageStream({
     originalMessages: (originalMessages ?? []) as Parameters<typeof createUIMessageStream>[0]["originalMessages"],
     execute: async ({ writer }) => {
       writer.write({ type: "text-start", id: textId })
-      await produce((text) => { if (text) writer.write({ type: "text-delta", id: textId, delta: text }) })
-      writer.write({ type: "text-end", id: textId })
+      try {
+        await produce((text) => { if (text) writer.write({ type: "text-delta", id: textId, delta: text }) })
+        writer.write({ type: "text-end", id: textId })
+      } catch (err: any) {
+        console.error("Error streaming from provider:", err)
+        const isKeyError =
+          err?.statusCode === 400 ||
+          err?.status === 400 ||
+          err?.status === 401 ||
+          err?.statusCode === 401 ||
+          err?.message?.includes("API key not valid") ||
+          err?.message?.includes("API_KEY_INVALID") ||
+          err?.message?.includes("invalid_api_key") ||
+          err?.message?.includes("Incorrect API key")
+        if (isKeyError) {
+          writer.write({
+            type: "error",
+            error: {
+              code: "INVALID_API_KEY",
+              message: "Your API key is invalid or expired. Please update it in Settings → API Keys.",
+              provider: providerName,
+              action: "settings/api-keys",
+            },
+          } as any)
+        } else {
+          writer.write({
+            type: "error",
+            error: {
+              code: "STREAM_ERROR",
+              message: "Failed to generate response. Please try again.",
+              details: process.env.NODE_ENV === "development" ? err?.message : undefined,
+            },
+          } as any)
+        }
+      }
     },
   })
   return createUIMessageStreamResponse({ stream })
@@ -501,8 +535,91 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  // 1. Gather configured providers from client payload, profile, and server env
+  const profileKeys = (chatGlobalProfile && typeof chatGlobalProfile === "object" && (chatGlobalProfile as any).apiKeys) || {}
+  const configuredProvidersList: string[] = []
+  if (cleanKey(apiKey)) configuredProvidersList.push("custom")
+  if (providerKeys && typeof providerKeys === "object") {
+    for (const [k, v] of Object.entries(providerKeys)) {
+      if (cleanKey(v)) configuredProvidersList.push(k)
+    }
+  }
+  if (profileKeys && typeof profileKeys === "object") {
+    for (const [k, v] of Object.entries(profileKeys)) {
+      if (cleanKey(v)) configuredProvidersList.push(k)
+    }
+  }
+  for (const [providerName, pConfig] of Object.entries(PROVIDER_CONFIG)) {
+    if (pConfig?.envKey && cleanKey(process.env[pConfig.envKey])) {
+      configuredProvidersList.push(providerName)
+    }
+  }
+
+  // 2. Resolve selected model (no blind fallback if no model specified and no providers configured)
+  const rawModel = typeof model === "string" ? model.trim() : ""
+  const selectedModel = rawModel || getDefaultModel(configuredProvidersList)
+
+  if (!selectedModel) {
+    return NextResponse.json(
+      {
+        code: "NO_MODEL_AVAILABLE",
+        message: "No AI model available. Please configure at least one provider in Settings → API Keys.",
+        action: "settings/api-keys",
+      },
+      { status: 402 }
+    )
+  }
+
+  // 3. Resolve the provider for the selected model
+  const resolvedProvider = resolveProvider(selectedModel)
+
+  // 4. Resolve effective key for this provider
+  const providerConf = PROVIDER_CONFIG[resolvedProvider]
+  const envVarName = providerConf?.envKey
+
+  let effectiveKey =
+    cleanKey(apiKey) ||
+    cleanKey((providerKeys as any)?.[resolvedProvider]) ||
+    cleanKey(profileKeys?.[resolvedProvider]) ||
+    (envVarName ? cleanKey(process.env[envVarName]) : undefined)
+
+  if (!effectiveKey && (resolvedProvider === "google" || resolvedProvider === "gemini")) {
+    effectiveKey =
+      cleanKey((providerKeys as any)?.google) ||
+      cleanKey((providerKeys as any)?.gemini) ||
+      cleanKey(profileKeys?.google) ||
+      cleanKey(profileKeys?.gemini) ||
+      cleanKey(process.env.GOOGLE_GENERATIVE_AI_API_KEY) ||
+      cleanKey(process.env.GEMINI_API_KEY) ||
+      cleanKey(process.env.GOOGLE_GENAI_API_KEY) ||
+      cleanKey(process.env.GOOGLE_API_KEY)
+  }
+
+  // Exempt local/custom offline providers that do not require external API keys
+  const isKeylessProvider =
+    resolvedProvider === "ollama" ||
+    resolvedProvider === "fcukoff-ai" ||
+    resolvedProvider === "lingo-ai" ||
+    selectedModel === "ollama-local" ||
+    selectedModel === "cedz-hr-qwen" ||
+    selectedModel === "lingo-ai" ||
+    (selectedModel === "openai-compatible-aisdk" && !apiKey && !cleanKey(process.env.OPENAI_COMPATIBLE_API_KEY))
+
+  if (!effectiveKey && !isKeylessProvider) {
+    return NextResponse.json(
+      {
+        code: "NO_PROVIDER_KEY",
+        provider: resolvedProvider,
+        model: selectedModel,
+        action: "settings/api-keys",
+        message: `No API key configured for ${resolvedProvider}. Please add one in Settings → API Keys.`,
+      },
+      { status: 402 }
+    )
+  }
+
   // If using a model with a small context or strict upstream timeout (cedz-hr-qwen), optimize context
-  const modelStr = typeof model === "string" ? model : ""
+  const modelStr = selectedModel
   const isCedzHrQwen = modelStr === "cedz-hr-qwen" ||
     (typeof customModel === "string" && customModel.toLowerCase().includes("cedz")) ||
     (typeof customEndpoint === "string" && customEndpoint.includes("fcukoffai")) ||
@@ -1345,9 +1462,9 @@ ${JSON.stringify({
 
   const formattedMessages = [{ role: "system", content: systemMessage }, ...messagesList]
 
-  const { id: resolvedModelId, config: modelConfig } = resolveModelRouting(model)
+  const { id: resolvedModelId, config: modelConfig } = resolveModelRouting(selectedModel)
   if (!modelConfig) {
-    console.error("[api/chat] Model map missing fallback", { model, resolvedModelId })
+    console.error("[api/chat] Model map missing fallback", { model: selectedModel, resolvedModelId })
     return new Response(JSON.stringify({ error: "Invalid model", message: "Selected model is not configured." }), {
       status: 400,
       headers: { "Content-Type": "application/json" },
@@ -1777,7 +1894,6 @@ async function handleWithGemini(messages: any[], modelId: string, apiKey?: strin
     })
 
     console.log(`Sending message to Gemini model: ${modelId}`)
-    const result = await chat.sendMessageStream(lastText)
 
     const textId = generateId()
     const stream = createUIMessageStream({
@@ -1785,14 +1901,42 @@ async function handleWithGemini(messages: any[], modelId: string, apiKey?: strin
       execute: async ({ writer }) => {
         writer.write({ type: "text-start", id: textId })
         try {
+          const result = await chat.sendMessageStream(lastText)
           for await (const chunk of result.stream) {
             const text = chunk.text()
             if (text) writer.write({ type: "text-delta", id: textId, delta: text })
           }
           writer.write({ type: "text-end", id: textId })
-        } catch (error) {
+        } catch (error: any) {
           console.error("Error streaming from Gemini:", error)
-          throw error
+          const isKeyError =
+            error?.statusCode === 400 ||
+            error?.status === 400 ||
+            error?.status === 401 ||
+            error?.statusCode === 401 ||
+            error?.message?.includes("API key not valid") ||
+            error?.message?.includes("API_KEY_INVALID") ||
+            error?.message?.includes("invalid_api_key")
+          if (isKeyError) {
+            writer.write({
+              type: "error",
+              error: {
+                code: "INVALID_API_KEY",
+                message: "Your API key is invalid or expired. Please update it in Settings → API Keys.",
+                provider: "google",
+                action: "settings/api-keys",
+              },
+            } as any)
+          } else {
+            writer.write({
+              type: "error",
+              error: {
+                code: "STREAM_ERROR",
+                message: "Failed to generate response. Please try again.",
+                details: process.env.NODE_ENV === "development" ? error?.message : undefined,
+              },
+            } as any)
+          }
         }
       },
     })
@@ -1936,6 +2080,19 @@ async function handleNewGemini(
           }
         }
       } else {
+        const isKeyError =
+          genErr?.statusCode === 400 ||
+          genErr?.status === 400 ||
+          genErr?.status === 401 ||
+          genErr?.statusCode === 401 ||
+          genErr?.message?.includes("API key not valid") ||
+          genErr?.message?.includes("API_KEY_INVALID") ||
+          genErr?.message?.includes("invalid_api_key")
+        if (isKeyError) {
+          return streamTextToResponse(async () => {
+            throw genErr
+          }, clientMessages, "google")
+        }
         throw genErr
       }
     }
@@ -1963,9 +2120,36 @@ async function handleNewGemini(
             }
           }
           writer.write({ type: "text-end", id: textId })
-        } catch (err) {
+        } catch (err: any) {
           console.error("Error streaming from New Gemini:", err)
-          throw err
+          const isKeyError =
+            err?.statusCode === 400 ||
+            err?.status === 400 ||
+            err?.status === 401 ||
+            err?.statusCode === 401 ||
+            err?.message?.includes("API key not valid") ||
+            err?.message?.includes("API_KEY_INVALID") ||
+            err?.message?.includes("invalid_api_key")
+          if (isKeyError) {
+            writer.write({
+              type: "error",
+              error: {
+                code: "INVALID_API_KEY",
+                message: "Your API key is invalid or expired. Please update it in Settings → API Keys.",
+                provider: "google",
+                action: "settings/api-keys",
+              },
+            } as any)
+          } else {
+            writer.write({
+              type: "error",
+              error: {
+                code: "STREAM_ERROR",
+                message: "Failed to generate response. Please try again.",
+                details: process.env.NODE_ENV === "development" ? err?.message : undefined,
+              },
+            } as any)
+          }
         }
       },
     })

@@ -30,10 +30,10 @@ describe("User Profile & Provider API Keys Integration", () => {
     });
 
     const res = await chatPOST(req);
-    expect(res.status).toBe(500);
+    expect(res.status).toBe(402);
     const data = await res.json();
-    expect(data.error).toBe("Failed to generate response");
-    expect(data.message).toContain("Google Gemini API key is required");
+    expect(data.code).toBe("NO_PROVIDER_KEY");
+    expect(data.message).toContain("No API key configured for google");
   });
 
   it("ignores dummy placeholder keys in env", async () => {
@@ -49,9 +49,9 @@ describe("User Profile & Provider API Keys Integration", () => {
     });
 
     const res = await chatPOST(req);
-    expect(res.status).toBe(500);
+    expect(res.status).toBe(402);
     const data = await res.json();
-    expect(data.message).toContain("Google Gemini API key is required");
+    expect(data.code).toBe("NO_PROVIDER_KEY");
   });
 
   it("accepts google key from providerKeys sent by the client", async () => {
@@ -68,9 +68,8 @@ describe("User Profile & Provider API Keys Integration", () => {
     });
 
     const res = await chatPOST(req);
-    // Since AIzaSyFakeKeyFromUserProfile_12345 is an invalid key for Google servers, Google throws an auth/fetch error, NOT "Google Gemini API key is required"
-    const data = await res.json();
-    expect(data.message).not.toContain("Google Gemini API key is required");
+    const text = await res.text();
+    expect(text).not.toContain("NO_PROVIDER_KEY");
   });
 
   it("accepts google key from chatGlobalProfile.apiKeys", async () => {
@@ -90,8 +89,8 @@ describe("User Profile & Provider API Keys Integration", () => {
     });
 
     const res = await chatPOST(req);
-    const data = await res.json();
-    expect(data.message).not.toContain("Google Gemini API key is required");
+    const text = await res.text();
+    expect(text).not.toContain("NO_PROVIDER_KEY");
   });
 
   it("cover-letter-chat accepts google key from providerKeys", async () => {

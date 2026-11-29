@@ -1,0 +1,139 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/chat/route";
+
+describe("Chat Pipeline Validation", () => {
+  const originalEnv = { ...process.env };
+  const originalFetch = global.fetch;
+
+  beforeEach(() => {
+    // Clear Google API key environment variables to simulate an unconfigured environment
+    delete process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.GOOGLE_GENAI_API_KEY;
+    delete process.env.GOOGLE_API_KEY;
+    delete process.env.OPENAI_API_KEY;
+    delete process.env.ANTHROPIC_API_KEY;
+
+    // Route fetch("/api/chat", ...) directly to Next.js POST handler
+    global.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/api/chat")) {
+        const fullUrl = url.startsWith("http") ? url : `http://localhost:3000${url}`;
+        const req = new NextRequest(fullUrl, init);
+        return POST(req);
+      }
+      return originalFetch(input, init);
+    }) as any;
+  });
+
+  afterEach(() => {
+    process.env = { ...originalEnv };
+    global.fetch = originalFetch;
+    vi.restoreAllMocks();
+  });
+
+  it("should return 402 when no API key is configured", async () => {
+    const response = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messages: [{ role: "user", content: "hi" }],
+        model: "gemini-2.5-flash",
+        apiKey: "",
+        providerKeys: {},
+      }),
+    });
+
+    expect(response.status).toBe(402);
+    const data = await response.json();
+    expect(data.code).toBe("NO_PROVIDER_KEY");
+    expect(data.provider).toBe("google");
+    expect(data.action).toBe("settings/api-keys");
+  });
+
+  it("should return 402 when model is not specified and no providers configured", async () => {
+    const response = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messages: [{ role: "user", content: "hi" }],
+        model: "",
+        apiKey: "",
+        providerKeys: {},
+      }),
+    });
+
+    expect(response.status).toBe(402);
+    const data = await response.json();
+    expect(data.code).toBe("NO_MODEL_AVAILABLE");
+  });
+
+  it("should emit structured error part for invalid API key mid-stream", async () => {
+    // Mock @google/generative-ai to throw an invalid key error
+    vi.mock("@google/generative-ai", () => {
+      return {
+        GoogleGenerativeAI: class MockGoogleGenerativeAI {
+          getGenerativeModel() {
+            return {
+              startChat: () => ({
+                sendMessageStream: vi.fn(async () => {
+                  const err: any = new Error("API key not valid. Please pass a valid API key.");
+                  err.statusCode = 400;
+                  err.status = 400;
+                  throw err;
+                }),
+              }),
+            };
+          }
+        },
+      };
+    });
+
+    // Also mock @google/genai
+    vi.mock("@google/genai", () => {
+      return {
+        GoogleGenAI: class MockGoogleGenAI {
+          models = {
+            generateContentStream: vi.fn(async () => {
+              const err: any = new Error("API key not valid. Please pass a valid API key.");
+              err.statusCode = 400;
+              err.status = 400;
+              throw err;
+            }),
+          };
+        },
+      };
+    });
+
+    const response = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messages: [{ role: "user", content: "hi" }],
+        model: "gemini-2.5-flash",
+        apiKey: "invalid-key",
+        providerKeys: {},
+      }),
+    });
+
+    // The response should be a stream (200), not a generic 500 error
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toMatch(/text\/(event-stream|plain)/);
+
+    // Read the stream and check for structured error part
+    const reader = response.body?.getReader();
+    expect(reader).toBeDefined();
+    const decoder = new TextDecoder();
+    let streamContent = "";
+
+    while (true) {
+      const { done, value } = await reader!.read();
+      if (done) break;
+      streamContent += decoder.decode(value);
+    }
+
+    // Should contain structured error, not a raw crash
+    expect(streamContent).toContain("INVALID_API_KEY");
+  });
+});
