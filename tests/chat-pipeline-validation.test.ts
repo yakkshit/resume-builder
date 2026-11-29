@@ -20,7 +20,7 @@ describe("Chat Pipeline Validation", () => {
       const url = typeof input === "string" ? input : input.toString();
       if (url.includes("/api/chat")) {
         const fullUrl = url.startsWith("http") ? url : `http://localhost:3000${url}`;
-        const req = new NextRequest(fullUrl, init);
+        const req = new NextRequest(fullUrl, init as any);
         return POST(req);
       }
       return originalFetch(input, init);

@@ -1707,6 +1707,25 @@ export default function ProfileDashboardPage() {
             {/* ── TAB 3: API KEYS & CUSTOM PROVIDERS (WORKSPACE CONTROL CENTER) ────── */}
             {activeTab === "keys" && (
               <div className="space-y-6">
+                {(profile.encryptionPending || (!profile.encryptionPassphrase && configuredKeysCount > 0)) && (
+                  <div className="bg-amber-900/20 border border-amber-700/50 rounded-lg p-4 mb-6">
+                    <div className="flex items-start gap-3">
+                      <div className="flex-shrink-0">
+                        <svg className="h-5 w-5 text-amber-400" viewBox="0 0 20 20" fill="currentColor">
+                          <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+                        </svg>
+                      </div>
+                      <div className="flex-1">
+                        <h3 className="text-sm font-medium text-amber-200">
+                          Encryption Pending
+                        </h3>
+                        <p className="mt-1 text-sm text-amber-100/80">
+                          Your API keys are not yet encrypted. Click "Save Changes" to secure your credentials with AES-256 encryption.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
                 {/* 1. Hero Overview & Live Status Card */}
                 <div className="relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-[#16161c] via-[#131317] to-[#16161f] p-6 shadow-2xl">
                   {/* Subtle ambient glow effect */}

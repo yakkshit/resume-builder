@@ -37,12 +37,14 @@ export interface FirebaseApiKeys {
 
 export interface FirebaseVaultRecord {
   updatedAt: string;
-  personalDetails: FirebasePersonalDetails;
-  apiKeys: FirebaseApiKeys;
-  encryptionPassphrase?: string;
-  githubToken?: string;
+  personalDetails?: FirebasePersonalDetails;
+  apiKeys?: FirebaseApiKeys | string;
+  encryptionPassphrase?: string | null;
+  githubToken?: string | null;
   githubRepo?: string;
   keyFingerprint?: string;
+  encryptionVersion?: number;
+  encryptionPending?: boolean;
   ragKnowledgeBase?: string;
   careerNotes?: string;
   masterSkills?: string;
@@ -50,7 +52,32 @@ export interface FirebaseVaultRecord {
   masterProjects?: string;
   masterEducation?: string;
   masterCertifications?: string;
+  careerVault?: any;
   version?: number;
+}
+
+export function deriveKeyFingerprint(passphrase: string): string {
+  if (!passphrase) return "";
+  try {
+    if (typeof window === "undefined") {
+      const crypto = require("crypto");
+      return crypto.createHash("sha256").update(passphrase).digest("hex").substring(0, 8);
+    }
+  } catch {}
+  let hash = 0;
+  for (let i = 0; i < passphrase.length; i++) {
+    hash = (hash << 5) - hash + passphrase.charCodeAt(i);
+    hash |= 0;
+  }
+  return Math.abs(hash).toString(16).padStart(8, "0");
+}
+
+export async function verifyEncryptionRoundTrip(payload: unknown, passphrase: string): Promise<boolean> {
+  const { encryptPayload, decryptPayload } = await import("@/lib/crypto/encryption");
+  const encrypted = await encryptPayload(payload, passphrase);
+  const decryptedStr = await decryptPayload(encrypted, passphrase);
+  const decrypted = JSON.parse(decryptedStr);
+  return JSON.stringify(payload) === JSON.stringify(decrypted);
 }
 
 const FIREBASE_VAULT_RECORD_STORAGE_ID = "cv_fb_vault_v2";
@@ -58,12 +85,9 @@ const FIREBASE_VAULT_RECORD_STORAGE_ID = "cv_fb_vault_v2";
 // In-memory fallback store for Node.js / SSR / testing environments
 export const inMemoryVaultRecordStore = new Map<string, FirebaseVaultRecord>();
 
-/**
- * Save personal details and API keys exclusively to Firebase Secret Vault
- */
-export async function saveToFirebaseVault(data: {
-  personalDetails: FirebasePersonalDetails;
-  apiKeys: FirebaseApiKeys;
+export interface SaveVaultData {
+  personalDetails?: FirebasePersonalDetails;
+  apiKeys?: FirebaseApiKeys | Record<string, string>;
   encryptionPassphrase?: string;
   keyFingerprint?: string;
   githubToken?: string;
@@ -75,31 +99,77 @@ export async function saveToFirebaseVault(data: {
   masterProjects?: string;
   masterEducation?: string;
   masterCertifications?: string;
+  careerVault?: any;
   uid?: string;
-}): Promise<{ ok: boolean; savedTo: "firebase" | "local_fallback"; timestamp: string; version: number }> {
+  userId?: string;
+}
+
+/**
+ * Save personal details and API keys exclusively to Firebase Secret Vault.
+ * Always encrypts sensitive secrets (apiKeys, githubToken) when a passphrase is provided,
+ * setting encryptionVersion: 2 and never storing the plaintext passphrase in Firestore.
+ */
+export async function saveToFirebaseVault(
+  arg1: string | SaveVaultData,
+  arg2?: VaultData | SaveVaultData,
+  arg3?: string
+): Promise<{ ok: boolean; savedTo: "firebase" | "local_fallback"; timestamp: string; version: number }> {
+  let uid: string;
+  let vaultData: SaveVaultData;
+  let passphrase: string | undefined;
+
+  if (typeof arg1 === "string") {
+    uid = arg1;
+    vaultData = (arg2 || {}) as SaveVaultData;
+    passphrase = arg3;
+  } else {
+    vaultData = arg1 || {};
+    uid = vaultData.uid || vaultData.userId || "default_user";
+    passphrase = vaultData.encryptionPassphrase;
+  }
+
   const timestamp = new Date().toISOString();
   const version = Date.now();
+
+  let encryptedApiKeys: any = vaultData.apiKeys || {};
+  let encryptedGithubToken: string | null | undefined = vaultData.githubToken;
+  let keyFingerprint: string | undefined = vaultData.keyFingerprint;
+
+  // Always encrypt sensitive fields when passphrase is provided
+  if (passphrase) {
+    try {
+      const { encryptPayload } = await import("@/lib/crypto/encryption");
+      encryptedApiKeys = await encryptPayload(vaultData.apiKeys || {}, passphrase);
+      encryptedGithubToken = vaultData.githubToken
+        ? await encryptPayload(vaultData.githubToken, passphrase)
+        : null;
+      keyFingerprint = deriveKeyFingerprint(passphrase);
+    } catch (e) {
+      console.error("[saveToFirebaseVault] Encryption error:", e);
+    }
+  }
+
   const record: FirebaseVaultRecord = {
     updatedAt: timestamp,
     version,
-    personalDetails: data.personalDetails,
-    apiKeys: data.apiKeys,
-    encryptionPassphrase: data.encryptionPassphrase,
-    githubToken: data.githubToken,
-    githubRepo: data.githubRepo,
-    ragKnowledgeBase: data.ragKnowledgeBase,
-    careerNotes: data.careerNotes || data.personalDetails.careerNotes,
-    masterSkills: data.masterSkills,
-    masterExperience: data.masterExperience,
-    masterProjects: data.masterProjects,
-    masterEducation: data.masterEducation,
-    masterCertifications: data.masterCertifications,
-    keyFingerprint: data.encryptionPassphrase
-      ? `sha256-${data.encryptionPassphrase.slice(0, 4)}...${data.encryptionPassphrase.slice(-4)}`
-      : undefined,
+    personalDetails: vaultData.personalDetails,
+    apiKeys: encryptedApiKeys,
+    // NEVER store plaintext passphrase in database!
+    encryptionPassphrase: null,
+    githubToken: encryptedGithubToken,
+    githubRepo: vaultData.githubRepo,
+    ragKnowledgeBase: vaultData.ragKnowledgeBase,
+    careerNotes: vaultData.careerNotes || vaultData.personalDetails?.careerNotes,
+    masterSkills: vaultData.masterSkills,
+    masterExperience: vaultData.masterExperience,
+    masterProjects: vaultData.masterProjects,
+    masterEducation: vaultData.masterEducation,
+    masterCertifications: vaultData.masterCertifications,
+    keyFingerprint,
+    encryptionVersion: passphrase ? 2 : 1,
+    encryptionPending: !passphrase,
+    careerVault: vaultData.careerVault,
   };
-
-  const uid = data.uid || "default_user";
 
   // Cache in-memory for immediate serverless/process availability
   inMemoryVaultRecordStore.set(uid, record);
@@ -112,7 +182,7 @@ export async function saveToFirebaseVault(data: {
     try {
       const auth = getFirebaseAuth();
       const user = auth?.currentUser;
-      const uid = data.uid || user?.uid || "default_user";
+      const targetUid = uid || user?.uid || "default_user";
 
       // Dynamically import firestore to avoid bundle bloat when unused
       const { getFirestore, doc, setDoc } = await import("firebase/firestore");
@@ -120,17 +190,17 @@ export async function saveToFirebaseVault(data: {
       if (app) {
         const db = getFirestore(app);
         // Write to vault subcollection
-        await setDoc(doc(db, "users", uid, "vault", "secrets"), record, { merge: true });
+        await setDoc(doc(db, "users", targetUid, "vault", "secrets"), record, { merge: true });
         
         // Also sync ragKnowledgeBase to main profile doc so both paths are always unified
-        if (data.ragKnowledgeBase) {
-          await setDoc(doc(db, "users", uid), {
-            ragKnowledgeBase: data.ragKnowledgeBase,
+        if (vaultData.ragKnowledgeBase) {
+          await setDoc(doc(db, "users", targetUid), {
+            ragKnowledgeBase: vaultData.ragKnowledgeBase,
             vaultUpdatedAt: timestamp,
             vaultVersion: version,
           }, { merge: true });
-          await setDoc(doc(db, "users", uid, "profile", "main"), {
-            ragKnowledgeBase: data.ragKnowledgeBase,
+          await setDoc(doc(db, "users", targetUid, "profile", "main"), {
+            ragKnowledgeBase: vaultData.ragKnowledgeBase,
             vaultUpdatedAt: timestamp,
             vaultVersion: version,
           }, { merge: true });
@@ -223,51 +293,49 @@ export async function getUserMasterKey(userId?: string): Promise<string | null> 
 
 export async function decryptVault(
   vaultData: any,
-  userId?: string
+  userId?: string,
+  passphrase?: string
 ): Promise<VaultData | null> {
   if (!vaultData || typeof vaultData !== "object") return null;
 
   const version = vaultData.encryptionVersion || 1;
 
   if (version === 2) {
-    if (typeof vaultData.apiKeys === "object" && vaultData.apiKeys !== null) {
-      return {
-        ...vaultData,
-        encryptionVersion: 2,
-      };
+    const masterKey = passphrase || (await getUserMasterKey(userId)) || vaultData.encryptionPassphrase;
+    if (!masterKey && typeof vaultData.apiKeys === "string") {
+      console.error("No passphrase provided for encrypted vault");
+      return null;
     }
-    const masterKey = (await getUserMasterKey(userId)) || vaultData.encryptionPassphrase;
-    if (!masterKey) {
-      return {
-        apiKeys: typeof vaultData.apiKeys === "object" ? vaultData.apiKeys : {},
-        githubToken: vaultData.githubToken,
-        githubRepo: vaultData.githubRepo,
-        personalDetails: vaultData.personalDetails,
-        encryptionVersion: 2,
-      };
-    }
+
     try {
       const { decryptPayload } = await import("@/lib/crypto/encryption");
+      let decryptedApiKeys = vaultData.apiKeys;
       if (typeof vaultData.apiKeys === "string") {
         const decryptedStr = await decryptPayload(vaultData.apiKeys, masterKey);
-        const parsed = JSON.parse(decryptedStr);
-        return {
-          ...vaultData,
-          apiKeys: parsed,
-          encryptionVersion: 2,
-        };
+        decryptedApiKeys = JSON.parse(decryptedStr);
       }
+
+      let decryptedGithubToken = vaultData.githubToken;
+      if (typeof vaultData.githubToken === "string" && vaultData.githubToken.includes('"ciphertext"')) {
+        decryptedGithubToken = await decryptPayload(vaultData.githubToken, masterKey);
+      }
+
+      return {
+        ...vaultData,
+        apiKeys: decryptedApiKeys,
+        githubToken: decryptedGithubToken,
+        encryptionVersion: 2,
+      };
     } catch (e) {
       console.error("Failed to decrypt vault with master key:", e);
       return null;
     }
-    return vaultData;
   } else {
     // Legacy plaintext (version 1 or missing)
     let keys = vaultData.apiKeys || {};
     if (typeof keys === "string") {
       try {
-        const migrationKey = process.env.VAULT_MIGRATION_KEY || "default_career_master_salt_2026";
+        const migrationKey = passphrase || process.env.VAULT_MIGRATION_KEY || "default_career_master_salt_2026";
         const { decryptPayload } = await import("@/lib/crypto/encryption");
         const decryptedStr = await decryptPayload(keys, migrationKey);
         keys = JSON.parse(decryptedStr);

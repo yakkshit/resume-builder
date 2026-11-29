@@ -22,6 +22,8 @@
     "prod": "tsx scripts/workflow.ts",
     "db:migrate": "tsx scripts/migrate.ts",
     "db:reset": "tsx scripts/migrate.ts --reset",
+    "migrate:vault-encrypt": "tsx scripts/migrate-encrypt-vault-keys.ts",
+    "migrate:vault-encrypt:execute": "tsx scripts/migrate-encrypt-vault-keys.ts --execute",
     "init": "git pull origin main && pnpm install",
     "postinstall": "npx playwright install chromium"
   },

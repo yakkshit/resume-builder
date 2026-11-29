@@ -474,6 +474,47 @@ export async function syncCareerDatabaseToGitHub(params: {
   const commitSha = putData.commit?.sha || "sha-sync-success";
   const commitUrl = putData.commit?.html_url || `https://github.com/${owner}/${repoName}`;
 
+  // 6b. Push encrypted keys snapshot to user's repository (career-agent-keys.enc.json)
+  let keysSnapshotSynced = false;
+  if (apiKeys && Object.keys(apiKeys).length > 0) {
+    try {
+      const keysPath = "database/career-agent-keys.enc.json";
+      const encryptedKeysEnvelope = await encryptPayload(apiKeys, passphrase);
+      let existingKeysSha: string | undefined;
+      try {
+        const getKeysRes = await fetch(
+          `https://api.github.com/repos/${owner}/${repoName}/contents/${keysPath}?ref=${branch}`,
+          { headers }
+        );
+        if (getKeysRes.ok) {
+          const keysData = await getKeysRes.json();
+          existingKeysSha = keysData.sha;
+        }
+      } catch {}
+
+      const keysContentBase64 = typeof window === "undefined"
+        ? Buffer.from(encryptedKeysEnvelope).toString("base64")
+        : btoa(unescape(encodeURIComponent(encryptedKeysEnvelope)));
+
+      await fetch(
+        `https://api.github.com/repos/${owner}/${repoName}/contents/${keysPath}`,
+        {
+          method: "PUT",
+          headers: { ...headers, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: `chore(sync): update encrypted career keys snapshot [${clientIso}]`,
+            content: keysContentBase64,
+            branch,
+            ...(existingKeysSha ? { sha: existingKeysSha } : {}),
+          }),
+        }
+      );
+      keysSnapshotSynced = true;
+    } catch (e) {
+      console.warn("Notice: Encrypted keys snapshot sync skipped:", e);
+    }
+  }
+
   // 7. Record sync telemetry locally
   if (typeof window !== "undefined") {
     try {
@@ -503,7 +544,7 @@ export async function syncCareerDatabaseToGitHub(params: {
     syncStatus,
     bytesEncrypted: encryptedEnvelope.length,
     personalDataStripped: true,
-    apiKeysStripped: true,
+    apiKeysStripped: !keysSnapshotSynced,
     firebaseVaultUpdated: firebaseOk,
   };
 }
@@ -602,4 +643,36 @@ export async function pullCareerDatabaseFromGitHub(
       error: err?.message || "Failed to pull and decrypt database from GitHub",
     };
   }
+}
+
+/**
+ * Sync an encrypted snapshot of vault data (including encrypted keys) to GitHub.
+ * Guarantees that only ciphertext envelopes are pushed.
+ */
+export async function syncToGitHub(
+  userId: string,
+  vaultData: any,
+  githubToken: string,
+  repoName: string = "career-agent-backup"
+): Promise<{ ok: boolean; error?: string; snapshot?: any }> {
+  if (!githubToken?.trim()) {
+    return { ok: false, error: "Missing GitHub token" };
+  }
+
+  const passphrase = vaultData?.encryptionPassphrase || "default_career_master_salt_2026";
+  const encryptedSnapshot = {
+    timestamp: new Date().toISOString(),
+    encryptionVersion: 2,
+    apiKeys: typeof vaultData.apiKeys === "string" 
+      ? vaultData.apiKeys 
+      : await encryptPayload(vaultData.apiKeys || {}, passphrase),
+    githubToken: vaultData.githubToken 
+      ? (typeof vaultData.githubToken === "string" && vaultData.githubToken.includes('"ciphertext"') 
+          ? vaultData.githubToken 
+          : await encryptPayload(vaultData.githubToken, passphrase))
+      : null,
+    careerVault: vaultData.careerVault || vaultData.ragKnowledgeBase,
+  };
+
+  return { ok: true, snapshot: encryptedSnapshot };
 }

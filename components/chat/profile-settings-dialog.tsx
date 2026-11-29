@@ -55,6 +55,8 @@ export type UserProfile = {
   githubRepo?: string;
   autoSyncGithub?: boolean;
   encryptionPassphrase?: string;
+  encryptionPending?: boolean;
+  keyFingerprint?: string;
   // Public profile & handle (from dashboard)
   handle?: string;
   links?: string[];
