@@ -181,6 +181,8 @@ export function sectionsResumeToFlat(sections: Record<string, unknown>, parent: 
   }
   if (projects.length) out.projects = projects
   if (achievements.length) out.achievements = achievements
+  if (parent.whiteFonting !== undefined) out.whiteFonting = str(parent.whiteFonting)
+  else if (parent.white_fonting !== undefined) out.whiteFonting = str(parent.white_fonting)
 
   return out
 }

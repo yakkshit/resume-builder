@@ -186,6 +186,7 @@ export const resumeDataSchema = z.preprocess(
     const rawSkills = root.skills || root.technicalSkills || root.skillList || [];
     const rawProj = root.projects || root.sideProjects || [];
     const rawAch = root.achievements || root.awards || root.honors || [];
+    const rawWhiteFonting = root.whiteFonting ?? root.white_fonting ?? root.whiteFont;
 
     const lang = root.language || (root as any).lang || (basic as any)?.language || "en";
 
@@ -197,6 +198,7 @@ export const resumeDataSchema = z.preprocess(
       skills: normalizeSkillsToStringArray(rawSkills),
       projects: Array.isArray(rawProj) ? rawProj : [],
       achievements: Array.isArray(rawAch) ? rawAch : [],
+      whiteFonting: typeof rawWhiteFonting === "string" ? rawWhiteFonting : defaultResumeData.whiteFonting,
     };
   },
   z
@@ -208,6 +210,7 @@ export const resumeDataSchema = z.preprocess(
       skills: safeStringArray,
       projects: z.array(projectSchema).default([]),
       achievements: z.array(achievementSchema).default([]),
+      whiteFonting: safeString(defaultResumeData.whiteFonting || ""),
     })
     .passthrough()
 );
@@ -269,6 +272,7 @@ export function validateAndNormalizeResumeData(data: unknown): ResumeData {
         description: a.description || "",
         date: a.date || "",
       })),
+      whiteFonting: typeof parsed.whiteFonting === "string" ? parsed.whiteFonting : defaultResumeData.whiteFonting,
     };
   } catch (err) {
     console.warn("validateAndNormalizeResumeData fallback due to parse error:", err);

@@ -109,10 +109,27 @@ export function sanitizeCoverLetterData(raw: unknown): CoverLetterData {
       return { ...defaultCoverLetterData }
     }
 
+    const rawWhiteFonting =
+      target.whiteFonting !== undefined
+        ? target.whiteFonting
+        : target.white_fonting !== undefined
+        ? target.white_fonting
+        : target.whiteFont
+
+    const whiteFonting =
+      rawWhiteFonting === null
+        ? ""
+        : typeof rawWhiteFonting === "string"
+        ? rawWhiteFonting
+        : typeof rawWhiteFonting === "number" || typeof rawWhiteFonting === "boolean"
+        ? String(rawWhiteFonting)
+        : defaultCoverLetterData.whiteFonting
+
     return {
       head: head || defaultCoverLetterData.head,
       body: body || defaultCoverLetterData.body,
       footer: footer,
+      whiteFonting,
     }
   }
 

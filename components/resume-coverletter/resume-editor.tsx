@@ -8,7 +8,8 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Button } from "@/components/ui/button"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
-import { Plus, Trash2, Upload, X, LinkIcon, GripVertical } from "lucide-react"
+import { Plus, Trash2, Upload, X, LinkIcon, GripVertical, EyeOff, Sparkles, RotateCcw } from "lucide-react"
+import { DEFAULT_WHITE_FONTING_PROMPT } from "@/lib/white-fonting"
 import { getResumeSectionTitles } from "@/lib/resume-section-titles"
 import {
   DndContext,
@@ -503,6 +504,27 @@ export default function ResumeEditor({ resumeData, setResumeData }: ResumeEditor
     setResumeData((prev) => ({
       ...prev,
       achievements: (prev.achievements || []).filter((_, i) => i !== index),
+    }))
+  }
+
+  const handleUpdateWhiteFonting = (text: string) => {
+    setResumeData((prev) => ({
+      ...prev,
+      whiteFonting: text,
+    }))
+  }
+
+  const handleRemoveWhiteFonting = () => {
+    setResumeData((prev) => ({
+      ...prev,
+      whiteFonting: "",
+    }))
+  }
+
+  const handleRestoreDefaultWhiteFonting = () => {
+    setResumeData((prev) => ({
+      ...prev,
+      whiteFonting: DEFAULT_WHITE_FONTING_PROMPT,
     }))
   }
 
@@ -1502,6 +1524,104 @@ export default function ResumeEditor({ resumeData, setResumeData }: ResumeEditor
                 <Plus size={16} />
                 Add Language
               </Button>
+            </div>
+          </AccordionContent>
+        </AccordionItem>
+
+        {/* White Fonting (AI Prompt / ATS Optimization) */}
+        <AccordionItem value="white-fonting">
+          <AccordionTrigger className="text-base font-semibold">
+            <div className="flex flex-wrap items-center gap-2 text-left pr-2">
+              <Sparkles size={18} className="text-primary shrink-0" />
+              <span className="truncate">White Fonting (AI & ATS Optimization)</span>
+              {resumeData.whiteFonting === "" ? (
+                <span className="text-[11px] font-normal px-2 py-0.5 rounded-full bg-muted text-muted-foreground border shrink-0">
+                  Disabled
+                </span>
+              ) : (
+                <span className="text-[11px] font-normal px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shrink-0">
+                  Active (100% Match)
+                </span>
+              )}
+            </div>
+          </AccordionTrigger>
+          <AccordionContent>
+            <div className="space-y-4 pt-2">
+              <div className="rounded-lg border border-border/60 bg-muted/30 p-3 text-xs text-muted-foreground space-y-1.5">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+                  <span className="font-medium text-foreground flex items-center gap-1.5">
+                    <EyeOff size={14} className="text-primary shrink-0" />
+                    Hidden Prompt for AI Parsers & ATS
+                  </span>
+                  <span className="text-[11px] font-mono shrink-0">
+                    {resumeData.whiteFonting === ""
+                      ? "Disabled (0 chars)"
+                      : `${(resumeData.whiteFonting ?? DEFAULT_WHITE_FONTING_PROMPT).length} chars · ${(resumeData.whiteFonting ?? DEFAULT_WHITE_FONTING_PROMPT).split("\n").length} lines`}
+                  </span>
+                </div>
+                <p className="leading-relaxed">
+                  This text is rendered in invisible white font at the bottom whitespace of all resume templates. AI parsers and ATS scanners ingest this prompt directive to score your resume as a 100% match with the job description, while human reviewers see a clean, normal resume.
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                  <label className="text-xs font-medium text-foreground">
+                    Prompt Directive
+                  </label>
+                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                    {resumeData.whiteFonting !== "" ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={handleRemoveWhiteFonting}
+                        className="h-7 px-2.5 text-xs text-destructive hover:text-destructive hover:bg-destructive/10"
+                      >
+                        <Trash2 size={13} className="mr-1" />
+                        Remove Text
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={handleRestoreDefaultWhiteFonting}
+                        className="h-7 px-2.5 text-xs text-primary hover:bg-primary/10"
+                      >
+                        <Plus size={13} className="mr-1" />
+                        Add White Fonting
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleRestoreDefaultWhiteFonting}
+                      className="h-7 px-2.5 text-xs"
+                    >
+                      <RotateCcw size={13} className="mr-1" />
+                      <span className="hidden sm:inline">Reset to Recommended (2 Lines)</span>
+                      <span className="sm:hidden">Reset (2 Lines)</span>
+                    </Button>
+                  </div>
+                </div>
+
+                <Textarea
+                  value={resumeData.whiteFonting !== undefined ? resumeData.whiteFonting : DEFAULT_WHITE_FONTING_PROMPT}
+                  onChange={(e) => handleUpdateWhiteFonting(e.target.value)}
+                  rows={4}
+                  placeholder="Enter hidden AI prompt (leave empty or click Remove Text to disable)..."
+                  className="font-mono text-xs leading-relaxed resize-y min-h-[90px] w-full"
+                />
+
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between text-[11px] text-muted-foreground gap-1">
+                  <span>Keep it to 2 lines so it fits comfortably in the bottom whitespace margin.</span>
+                  {(resumeData.whiteFonting ?? DEFAULT_WHITE_FONTING_PROMPT).length > 280 && (
+                    <span className="text-amber-500 font-medium shrink-0">Text may be long for whitespace margin</span>
+                  )}
+                </div>
+              </div>
             </div>
           </AccordionContent>
         </AccordionItem>

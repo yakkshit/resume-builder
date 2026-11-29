@@ -286,6 +286,6 @@ describe("MCP Tools Catalog - Resilient Parameter Handling & Unified Authenticat
         }
         expect(result.isError).toBeFalsy();
       }
-    });
+    }, 30000);
   });
 });

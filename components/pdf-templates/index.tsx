@@ -28,6 +28,7 @@ import { MultiColorfulGradientPDFTemplate } from "./cv/other-resume/RandomColour
 import { PokemonTrainerTemplate } from "./cv/other-resume/PokemonTrainerTemplate"
 import { WizardingScrollTemplate } from "./cv/other-resume/WizardingScrollTemplate"
 import { RetroPokedexTemplate } from "./cv/other-resume/RetroPokedexTemplate"
+import { CyberpunkHUDTemplate } from "./cv/other-resume/CyberpunkHUDTemplate"
 import { MinimalCleanPDFTemplate } from "./cv/general-resumes/minimal-clean-pdf-template"
 import { TechModernPDFTemplate } from "./cv/general-resumes/tech-modern-pdf-template"
 import { MinimalCoverLetterPDFTemplate } from "./coverletter/minimal-cover-letter-template"
@@ -61,6 +62,7 @@ export {
   PokemonTrainerTemplate,
   WizardingScrollTemplate,
   RetroPokedexTemplate,
+  CyberpunkHUDTemplate,
   // Cover letter templates
   StandardCoverLetterPDFTemplate,
   ModernCoverLetterPDFTemplate,
@@ -74,56 +76,16 @@ export {
   MultiColorfulGradientPDFTemplate
 }
 
-// Template Mappings - Resume
-// Export this first to avoid circular dependency with types.ts
-export const resumeTemplates = {
-  modern: ModernPDFTemplate,
-  classic: ClassicPDFTemplate,
-  minimal: MinimalPDFTemplate,
-  professional: ProfessionalPDFTemplate,
-  elegant: ElegantPDFTemplate,
-  dark: DarkPDFTemplate,
-  gradient: GradientPDFTemplate,
-  "two-column": TwoColumnPDFTemplate,
-  "gradient-gray": GradientGrayPDFTemplate,
-  "german-cv": GermanLebenslaufTemplate,
-  "german-modern": GermanModernLebenslaufTemplate,
-  "german-teal-wave": GermanTealWaveTemplate,
-  "german-slate-split": GermanSlateSplitTemplate,
-  "german-rose-gold": GermanRoseGoldTemplate,
-  "german-timeline-minimal": GermanTimelineMinimalTemplate,
-  "german-burgundy-dual": GermanBurgundyDualTemplate,
-  "german-forest-slate": GermanForestSlateTemplate,
-  "ivy-league": IvyLeaguePDFTemplate,
-  "engineering-ats": IvyLeaguePDFTemplate,
-  "minimal-clean": MinimalCleanPDFTemplate,
-  "tech-modern": TechModernPDFTemplate,
-  "multi-colour": MultiColorfulGradientPDFTemplate,
-  "pokemon-trainer": PokemonTrainerTemplate,
-  "wizarding-scroll": WizardingScrollTemplate,
-  "retro-pokedex": RetroPokedexTemplate,
-} as const
-
-// Template Mappings - Cover Letter
-export const coverLetterTemplates = {
-  standard: StandardCoverLetterPDFTemplate,
-  modern: ModernCoverLetterPDFTemplate,
-  creative: CreativeCoverLetterPDFTemplate,
-  professional: ProfessionalCoverLetterTemplate,
-  elegant: ElegantCoverLetterTemplate,
-  dark: DarkCoverLetterTemplate,
-  gradient: GradientCoverLetterTemplate,
-  "minimal": MinimalCoverLetterPDFTemplate,
-  "german-anschreiben": GermanAnschreibenTemplate,
-} as const
-
 import React from "react"
 import { sanitizeResumeData } from "@/lib/sanitize-resume-data"
 import { sanitizeCoverLetterData } from "@/lib/sanitize-cover-letter-data"
 import type { ResumeData, CoverLetterData } from "@/lib/types"
 import { localizeResumePdfElement } from "@/lib/resume-section-titles"
+import { appendWhiteFontingToDocument, DEFAULT_WHITE_FONTING_PROMPT, WhiteFontingPdf } from "./white-fonting"
 
-function createSafeResumeTemplate(RawTemplate: any) {
+export { appendWhiteFontingToDocument, DEFAULT_WHITE_FONTING_PROMPT, WhiteFontingPdf }
+
+export function createSafeResumeTemplate(RawTemplate: any) {
   const SafeComponent = (props: { resumeData: ResumeData; language?: string; [key: string]: any }) => {
     const rawData = props?.resumeData
     const lang = (props?.language || rawData?.language || "en").toLowerCase()
@@ -131,29 +93,77 @@ function createSafeResumeTemplate(RawTemplate: any) {
     const rendered = typeof RawTemplate === "function"
       ? RawTemplate({ ...props, resumeData: safeData, language: lang })
       : React.createElement(RawTemplate, { ...props, resumeData: safeData, language: lang })
-    return localizeResumePdfElement(rendered, lang)
+    const localized = localizeResumePdfElement(rendered, lang)
+    return appendWhiteFontingToDocument(localized, safeData.whiteFonting)
   }
   SafeComponent.displayName = `SafeTemplate(${RawTemplate.displayName || RawTemplate.name || "Template"})`
   return SafeComponent
 }
 
-function createSafeCoverLetterTemplate(RawTemplate: any) {
+export function createSafeCoverLetterTemplate(RawTemplate: any) {
   const SafeComponent = (props: { coverLetterData: CoverLetterData; [key: string]: any }) => {
     const safeData = sanitizeCoverLetterData(props?.coverLetterData)
-    return React.createElement(RawTemplate, { ...props, coverLetterData: safeData })
+    const rendered = typeof RawTemplate === "function"
+      ? RawTemplate({ ...props, coverLetterData: safeData })
+      : React.createElement(RawTemplate, { ...props, coverLetterData: safeData })
+    return appendWhiteFontingToDocument(rendered, safeData.whiteFonting)
   }
   SafeComponent.displayName = `SafeCoverLetterTemplate(${RawTemplate.displayName || RawTemplate.name || "Template"})`
   return SafeComponent
 }
 
+// Template Mappings - Resume
+// Export this first to avoid circular dependency with types.ts
+export const resumeTemplates = {
+  modern: createSafeResumeTemplate(ModernPDFTemplate),
+  classic: createSafeResumeTemplate(ClassicPDFTemplate),
+  minimal: createSafeResumeTemplate(MinimalPDFTemplate),
+  professional: createSafeResumeTemplate(ProfessionalPDFTemplate),
+  elegant: createSafeResumeTemplate(ElegantPDFTemplate),
+  dark: createSafeResumeTemplate(DarkPDFTemplate),
+  gradient: createSafeResumeTemplate(GradientPDFTemplate),
+  "two-column": createSafeResumeTemplate(TwoColumnPDFTemplate),
+  "gradient-gray": createSafeResumeTemplate(GradientGrayPDFTemplate),
+  "german-cv": createSafeResumeTemplate(GermanLebenslaufTemplate),
+  "german-modern": createSafeResumeTemplate(GermanModernLebenslaufTemplate),
+  "german-teal-wave": createSafeResumeTemplate(GermanTealWaveTemplate),
+  "german-slate-split": createSafeResumeTemplate(GermanSlateSplitTemplate),
+  "german-rose-gold": createSafeResumeTemplate(GermanRoseGoldTemplate),
+  "german-timeline-minimal": createSafeResumeTemplate(GermanTimelineMinimalTemplate),
+  "german-burgundy-dual": createSafeResumeTemplate(GermanBurgundyDualTemplate),
+  "german-forest-slate": createSafeResumeTemplate(GermanForestSlateTemplate),
+  "ivy-league": createSafeResumeTemplate(IvyLeaguePDFTemplate),
+  "engineering-ats": createSafeResumeTemplate(IvyLeaguePDFTemplate),
+  "minimal-clean": createSafeResumeTemplate(MinimalCleanPDFTemplate),
+  "tech-modern": createSafeResumeTemplate(TechModernPDFTemplate),
+  "multi-colour": createSafeResumeTemplate(MultiColorfulGradientPDFTemplate),
+  "pokemon-trainer": createSafeResumeTemplate(PokemonTrainerTemplate),
+  "wizarding-scroll": createSafeResumeTemplate(WizardingScrollTemplate),
+  "retro-pokedex": createSafeResumeTemplate(RetroPokedexTemplate),
+  "cyberpunk-hud": createSafeResumeTemplate(CyberpunkHUDTemplate),
+} as const
+
+// Template Mappings - Cover Letter
+export const coverLetterTemplates = {
+  standard: createSafeCoverLetterTemplate(StandardCoverLetterPDFTemplate),
+  modern: createSafeCoverLetterTemplate(ModernCoverLetterPDFTemplate),
+  creative: createSafeCoverLetterTemplate(CreativeCoverLetterPDFTemplate),
+  professional: createSafeCoverLetterTemplate(ProfessionalCoverLetterTemplate),
+  elegant: createSafeCoverLetterTemplate(ElegantCoverLetterTemplate),
+  dark: createSafeCoverLetterTemplate(DarkCoverLetterTemplate),
+  gradient: createSafeCoverLetterTemplate(GradientCoverLetterTemplate),
+  "minimal": createSafeCoverLetterTemplate(MinimalCoverLetterPDFTemplate),
+  "german-anschreiben": createSafeCoverLetterTemplate(GermanAnschreibenTemplate),
+} as const
+
 // Get resume template by name
 export function getResumeTemplate(templateName: string) {
-  const raw = resumeTemplates[templateName as keyof typeof resumeTemplates] || ModernPDFTemplate
-  return createSafeResumeTemplate(raw)
+  const raw = resumeTemplates[templateName as keyof typeof resumeTemplates] || resumeTemplates.modern
+  return raw
 }
 
 // Get cover letter template by name
 export function getCoverLetterTemplate(templateName: string) {
-  const raw = coverLetterTemplates[templateName as keyof typeof coverLetterTemplates] || StandardCoverLetterPDFTemplate
-  return createSafeCoverLetterTemplate(raw)
+  const raw = coverLetterTemplates[templateName as keyof typeof coverLetterTemplates] || coverLetterTemplates.standard
+  return raw
 }

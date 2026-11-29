@@ -1,4 +1,5 @@
 import type { ResumeData } from "./types"
+import { DEFAULT_WHITE_FONTING_PROMPT } from "./white-fonting"
 
 export const defaultResumeData: ResumeData = {
   language: "en",
@@ -123,4 +124,5 @@ export const defaultResumeData: ResumeData = {
       date: "Present",
     },
   ],
+  whiteFonting: DEFAULT_WHITE_FONTING_PROMPT,
 }

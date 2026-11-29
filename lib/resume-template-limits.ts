@@ -699,6 +699,32 @@ export const RESUME_TEMPLATE_LIMITS: Record<Template, TemplatePageBudget> = {
     },
     styleNotes: "Retro GameBoy / Pokédex UI with pixel-art LCD framing, pixel badges, and retro gaming font styling.",
   },
+
+  "cyberpunk-hud": {
+    templateId: "cyberpunk-hud",
+    displayName: "Cyberpunk HUD",
+    layout: "two-column",
+    hasPhoto: true,
+    maxCharacters: 2300,
+    recommendedCharacters: 2000,
+    maxWords: 380,
+    recommendedWords: 320,
+    sectionLimits: {
+      basicInfo: { maxCharacters: 190, recommendedCharacters: 150 },
+      summary: { maxCharacters: 290, recommendedCharacters: 220, maxWords: 45, recommendedWords: 35 },
+      experience: {
+        maxPositions: 3,
+        maxBulletsPerPosition: 3,
+        maxCharactersPerBullet: 130,
+        totalMaxCharacters: 1200,
+        recommendedTotalCharacters: 990,
+      },
+      education: { maxEntries: 2, totalMaxCharacters: 220, recommendedTotalCharacters: 170 },
+      skills: { maxCount: 14, totalMaxCharacters: 240, recommendedTotalCharacters: 180 },
+      projects: { maxCount: 2, maxBulletsPerProject: 2, totalMaxCharacters: 350, recommendedTotalCharacters: 270 },
+    },
+    styleNotes: "Futuristic Cyberpunk Netrunner HUD terminal with obsidian chassis, neon cyan & pink telemetry accents, and compact single-page tactical layout.",
+  },
 }
 
 export interface ResumeMetrics {

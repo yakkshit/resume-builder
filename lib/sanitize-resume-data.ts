@@ -378,6 +378,22 @@ export function sanitizeResumeData(data: Partial<ResumeData> | unknown): ResumeD
   const rawLang = root.language || (root as any).lang || (rawBasic as any).language || ""
   const language = safeStr(rawLang).toLowerCase() || "en"
 
+  const rawWhiteFonting =
+    root.whiteFonting !== undefined
+      ? root.whiteFonting
+      : root.white_fonting !== undefined
+      ? root.white_fonting
+      : (root as any).whiteFont
+
+  const whiteFonting =
+    rawWhiteFonting === null
+      ? ""
+      : typeof rawWhiteFonting === "string"
+      ? rawWhiteFonting
+      : typeof rawWhiteFonting === "number" || typeof rawWhiteFonting === "boolean"
+      ? String(rawWhiteFonting)
+      : defaultResumeData.whiteFonting
+
   return {
     language,
     basicInfo,
@@ -386,6 +402,7 @@ export function sanitizeResumeData(data: Partial<ResumeData> | unknown): ResumeD
     skills,
     projects: projects.length ? projects : [],
     achievements: achievements.length ? achievements : [],
+    whiteFonting,
   }
 }
 
@@ -420,6 +437,7 @@ export function mergeResumeDataWithDefault(incoming: unknown): ResumeData {
     skills: sanitizedIncoming.skills.length ? sanitizedIncoming.skills : base.skills,
     projects: (sanitizedIncoming.projects && sanitizedIncoming.projects.length) ? sanitizedIncoming.projects : (base.projects || []),
     achievements: (sanitizedIncoming.achievements && sanitizedIncoming.achievements.length) ? sanitizedIncoming.achievements : (base.achievements || []),
+    whiteFonting: sanitizedIncoming.whiteFonting !== undefined ? sanitizedIncoming.whiteFonting : base.whiteFonting,
   }
   return validateAndNormalizeResumeData(merged)
 }

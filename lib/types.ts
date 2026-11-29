@@ -60,6 +60,7 @@ export interface ResumeData {
   skills: string[]
   projects?: Project[]
   achievements?: Achievement[]
+  whiteFonting?: string
 }
 
 // Import template mappings from index.ts to derive types
@@ -234,6 +235,7 @@ export interface CoverLetterData {
   head: string
   body: string
   footer: string
+  whiteFonting?: string
 }
 
 // Derive CoverLetterTemplate type from coverLetterTemplates keys

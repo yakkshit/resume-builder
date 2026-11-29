@@ -39,6 +39,7 @@ const RESUME_TEMPLATE_KEYS = new Set<string>([
   "pokemon-trainer",
   "wizarding-scroll",
   "retro-pokedex",
+  "cyberpunk-hud",
 ])
 
 const RESUME_KEYS = [

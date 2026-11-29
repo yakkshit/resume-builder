@@ -1,4 +1,5 @@
 import type { CoverLetterData } from "./types"
+import { DEFAULT_WHITE_FONTING_PROMPT } from "./white-fonting"
 
 export const defaultCoverLetterData: CoverLetterData = {
   head: `[Your Name]
@@ -27,4 +28,5 @@ I am particularly drawn to [Company Name] because of [Something Specific About t
 Sincerely,
 
 [Your Name]`,
+  whiteFonting: DEFAULT_WHITE_FONTING_PROMPT,
 }
