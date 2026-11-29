@@ -13,6 +13,9 @@ import type { GraphRagQueryResult, Neo4jConfig } from "@/lib/graph-rag/types"
 import { executeLangChainVectorRag } from "@/lib/vector-rag/langchain-rag"
 import type { VectorRagQueryResult } from "@/lib/vector-rag/types"
 import { getTemplateCapacityCheatSheetMarkdown, RESUME_TEMPLATE_LIMITS } from "@/lib/resume-template-limits"
+import { getDoc, doc } from "firebase/firestore"
+import { db, getFirebaseFirestore } from "@/lib/firebase"
+import { decryptVault, loadFromFirebaseVault } from "@/lib/firebase/vault-storage"
 
 /** Extract text from message (supports v4 content and v5 parts) */
 const getMsgText = (m: { content?: string; parts?: Array<{ type: string; text?: string }> }) =>
@@ -535,9 +538,55 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // 1. Gather configured providers from client payload, profile, and server env
+  // Extract user identifier
+  const uid =
+    (body.userId as string) ||
+    (body.uid as string) ||
+    ((body.chatGlobalProfile as any)?.userId as string) ||
+    ((body.chatGlobalProfile as any)?.uid as string) ||
+    req.headers.get("x-user-id") ||
+    undefined
+
+  // Resolve server-side encrypted vault keys from Firestore (with local/in-memory fallback)
+  let serverKeys: Record<string, string> = {}
+  if (uid) {
+    try {
+      const firestore = db || getFirebaseFirestore()
+      if (firestore) {
+        const vaultRef = doc(firestore as any, "users", uid, "vault", "secrets")
+        const vaultDoc = await getDoc(vaultRef)
+        if (vaultDoc && typeof vaultDoc.exists === "function" && vaultDoc.exists()) {
+          const vaultData = vaultDoc.data()
+          const decrypted = await decryptVault(vaultData, uid)
+          if (decrypted?.apiKeys && typeof decrypted.apiKeys === "object") {
+            serverKeys = decrypted.apiKeys
+          }
+        }
+      }
+    } catch (e) {
+      console.warn("[app/api/chat] Failed to fetch server keys from vault:", e)
+    }
+
+    if (Object.keys(serverKeys).length === 0) {
+      try {
+        const fallbackRecord = await loadFromFirebaseVault(uid)
+        if (fallbackRecord?.apiKeys && typeof fallbackRecord.apiKeys === "object") {
+          serverKeys = fallbackRecord.apiKeys as Record<string, string>
+        }
+      } catch {
+        // fallback failed
+      }
+    }
+  }
+
+  // 1. Gather configured providers from server vault, client payload, profile, and server env
   const profileKeys = (chatGlobalProfile && typeof chatGlobalProfile === "object" && (chatGlobalProfile as any).apiKeys) || {}
   const configuredProvidersList: string[] = []
+  if (serverKeys && typeof serverKeys === "object") {
+    for (const [k, v] of Object.entries(serverKeys)) {
+      if (cleanKey(v)) configuredProvidersList.push(k)
+    }
+  }
   if (cleanKey(apiKey)) configuredProvidersList.push("custom")
   if (providerKeys && typeof providerKeys === "object") {
     for (const [k, v] of Object.entries(providerKeys)) {
@@ -573,11 +622,12 @@ export async function POST(req: NextRequest) {
   // 3. Resolve the provider for the selected model
   const resolvedProvider = resolveProvider(selectedModel)
 
-  // 4. Resolve effective key for this provider
+  // 4. Resolve effective key for this provider (Priority: serverKeys > client payload > profile > env)
   const providerConf = PROVIDER_CONFIG[resolvedProvider]
   const envVarName = providerConf?.envKey
 
   let effectiveKey =
+    cleanKey(serverKeys[resolvedProvider]) ||
     cleanKey(apiKey) ||
     cleanKey((providerKeys as any)?.[resolvedProvider]) ||
     cleanKey(profileKeys?.[resolvedProvider]) ||
@@ -585,6 +635,8 @@ export async function POST(req: NextRequest) {
 
   if (!effectiveKey && (resolvedProvider === "google" || resolvedProvider === "gemini")) {
     effectiveKey =
+      cleanKey(serverKeys.google) ||
+      cleanKey(serverKeys.gemini) ||
       cleanKey((providerKeys as any)?.google) ||
       cleanKey((providerKeys as any)?.gemini) ||
       cleanKey(profileKeys?.google) ||
@@ -1475,6 +1527,8 @@ ${JSON.stringify({
     const profileKeys = (chatGlobalProfile && typeof chatGlobalProfile === "object" && (chatGlobalProfile as any).apiKeys) || {}
 
     const effectiveGoogleKey =
+      cleanKey(serverKeys.google) ||
+      cleanKey(serverKeys.gemini) ||
       cleanKey(apiKey) ||
       cleanKey(providerKeys?.google) ||
       cleanKey(providerKeys?.gemini) ||
@@ -1486,60 +1540,70 @@ ${JSON.stringify({
       cleanKey(process.env.GOOGLE_API_KEY)
 
     const effectiveOpenAIKey =
+      cleanKey(serverKeys.openai) ||
       cleanKey(apiKey) ||
       cleanKey(providerKeys?.openai) ||
       cleanKey(profileKeys?.openai) ||
       cleanKey(process.env.OPENAI_API_KEY)
 
     const effectiveAnthropicKey =
+      cleanKey(serverKeys.anthropic) ||
       cleanKey(apiKey) ||
       cleanKey(providerKeys?.anthropic) ||
       cleanKey(profileKeys?.anthropic) ||
       cleanKey(process.env.ANTHROPIC_API_KEY)
 
     const effectiveDeepSeekKey =
+      cleanKey(serverKeys.deepseek) ||
       cleanKey(apiKey) ||
       cleanKey(providerKeys?.deepseek) ||
       cleanKey(profileKeys?.deepseek) ||
       cleanKey(process.env.DEEPSEEK_API_KEY)
 
     const effectiveGroqKey =
+      cleanKey(serverKeys.groq) ||
       cleanKey(apiKey) ||
       cleanKey(providerKeys?.groq) ||
       cleanKey(profileKeys?.groq) ||
       cleanKey(process.env.GROQ_API_KEY)
 
     const effectiveMistralKey =
+      cleanKey(serverKeys.mistral) ||
       cleanKey(apiKey) ||
       cleanKey(providerKeys?.mistral) ||
       cleanKey(profileKeys?.mistral) ||
       cleanKey(process.env.MISTRAL_API_KEY)
 
     const effectiveTogetherKey =
+      cleanKey(serverKeys.together) ||
       cleanKey(apiKey) ||
       cleanKey(providerKeys?.together) ||
       cleanKey(profileKeys?.together) ||
       cleanKey(process.env.TOGETHER_API_KEY)
 
     const effectiveCohereKey =
+      cleanKey(serverKeys.cohere) ||
       cleanKey(apiKey) ||
       cleanKey(providerKeys?.cohere) ||
       cleanKey(profileKeys?.cohere) ||
       cleanKey(process.env.COHERE_API_KEY)
 
     const effectivePerplexityKey =
+      cleanKey(serverKeys.perplexity) ||
       cleanKey(apiKey) ||
       cleanKey(providerKeys?.perplexity) ||
       cleanKey(profileKeys?.perplexity) ||
       cleanKey(process.env.PERPLEXITY_API_KEY)
 
     const effectiveFireworksKey =
+      cleanKey(serverKeys.fireworks) ||
       cleanKey(apiKey) ||
       cleanKey(providerKeys?.fireworks) ||
       cleanKey(profileKeys?.fireworks) ||
       cleanKey(process.env.FIREWORKS_API_KEY)
 
     const effectiveHfKey =
+      cleanKey(serverKeys.huggingface) ||
       cleanKey(apiKey) ||
       cleanKey(providerKeys?.huggingface) ||
       cleanKey(profileKeys?.huggingface) ||

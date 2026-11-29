@@ -136,4 +136,71 @@ describe("Chat Pipeline Validation", () => {
     // Should contain structured error, not a raw crash
     expect(streamContent).toContain("INVALID_API_KEY");
   });
+
+  it("should use server-side keys from Firestore/vault when available", async () => {
+    const { inMemoryVaultRecordStore } = await import("@/lib/firebase/vault-storage");
+    inMemoryVaultRecordStore.set("server-uid-123", {
+      apiKeys: { google: "server-test-key" },
+      personalDetails: {} as any,
+      updatedAt: new Date().toISOString(),
+      version: 1,
+    });
+
+    const response = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        userId: "server-uid-123",
+        messages: [{ role: "user", content: "hi" }],
+        model: "gemini-2.5-flash",
+        apiKey: "",
+        providerKeys: {},
+      }),
+    });
+
+    // Should not return 402 NO_PROVIDER_KEY because server key was used
+    expect(response.status).not.toBe(402);
+  });
+
+  it("should fallback to client key when server has no keys", async () => {
+    const response = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        userId: "empty-uid",
+        messages: [{ role: "user", content: "hi" }],
+        model: "gemini-2.5-flash",
+        apiKey: "client-key",
+        providerKeys: {},
+      }),
+    });
+
+    // Should not return 402 NO_PROVIDER_KEY because client key was used as fallback
+    expect(response.status).not.toBe(402);
+  });
+});
+
+describe("decryptVault", () => {
+  it("should decrypt legacy plaintext vault (version 1)", async () => {
+    const { decryptVault } = await import("@/lib/firebase/vault-storage");
+    const result = await decryptVault({
+      apiKeys: { google: "test-key" },
+      encryptionVersion: 1,
+    });
+    expect(result?.apiKeys?.google).toBe("test-key");
+  });
+
+  it("should decrypt AES-256-GCM encrypted vault (version 2)", async () => {
+    const { decryptVault } = await import("@/lib/firebase/vault-storage");
+    const { encryptPayload } = await import("@/lib/crypto/encryption");
+    const masterKey = "master-salt-key";
+    process.env.VAULT_MIGRATION_KEY = masterKey;
+
+    const encrypted = await encryptPayload({ google: "decrypted-key" }, masterKey);
+    const result = await decryptVault({
+      apiKeys: encrypted,
+      encryptionVersion: 2,
+    });
+    expect(result?.apiKeys?.google).toBe("decrypted-key");
+  });
 });

@@ -194,3 +194,100 @@ export async function loadFromFirebaseVault(uid?: string): Promise<FirebaseVault
 
   return null;
 }
+
+export interface VaultData {
+  apiKeys?: Record<string, string>;
+  githubToken?: string;
+  githubRepo?: string;
+  personalDetails?: FirebasePersonalDetails;
+  ragKnowledgeBase?: string;
+  careerNotes?: string;
+  masterSkills?: string;
+  masterExperience?: string;
+  masterProjects?: string;
+  masterEducation?: string;
+  masterCertifications?: string;
+  encryptionVersion?: number;
+}
+
+export async function getUserMasterKey(userId?: string): Promise<string | null> {
+  if (process.env.VAULT_MIGRATION_KEY) return process.env.VAULT_MIGRATION_KEY;
+  if (userId) {
+    const inMemory = inMemoryVaultRecordStore.get(userId);
+    if (inMemory?.encryptionPassphrase) {
+      return inMemory.encryptionPassphrase;
+    }
+  }
+  return process.env.CAREER_AGENT_MASTER_KEY || "default_career_master_salt_2026";
+}
+
+export async function decryptVault(
+  vaultData: any,
+  userId?: string
+): Promise<VaultData | null> {
+  if (!vaultData || typeof vaultData !== "object") return null;
+
+  const version = vaultData.encryptionVersion || 1;
+
+  if (version === 2) {
+    if (typeof vaultData.apiKeys === "object" && vaultData.apiKeys !== null) {
+      return {
+        ...vaultData,
+        encryptionVersion: 2,
+      };
+    }
+    const masterKey = (await getUserMasterKey(userId)) || vaultData.encryptionPassphrase;
+    if (!masterKey) {
+      return {
+        apiKeys: typeof vaultData.apiKeys === "object" ? vaultData.apiKeys : {},
+        githubToken: vaultData.githubToken,
+        githubRepo: vaultData.githubRepo,
+        personalDetails: vaultData.personalDetails,
+        encryptionVersion: 2,
+      };
+    }
+    try {
+      const { decryptPayload } = await import("@/lib/crypto/encryption");
+      if (typeof vaultData.apiKeys === "string") {
+        const decryptedStr = await decryptPayload(vaultData.apiKeys, masterKey);
+        const parsed = JSON.parse(decryptedStr);
+        return {
+          ...vaultData,
+          apiKeys: parsed,
+          encryptionVersion: 2,
+        };
+      }
+    } catch (e) {
+      console.error("Failed to decrypt vault with master key:", e);
+      return null;
+    }
+    return vaultData;
+  } else {
+    // Legacy plaintext (version 1 or missing)
+    let keys = vaultData.apiKeys || {};
+    if (typeof keys === "string") {
+      try {
+        const migrationKey = process.env.VAULT_MIGRATION_KEY || "default_career_master_salt_2026";
+        const { decryptPayload } = await import("@/lib/crypto/encryption");
+        const decryptedStr = await decryptPayload(keys, migrationKey);
+        keys = JSON.parse(decryptedStr);
+      } catch {
+        // keep as is or empty
+      }
+    }
+    return {
+      apiKeys: keys,
+      githubToken: vaultData.githubToken,
+      githubRepo: vaultData.githubRepo,
+      personalDetails: vaultData.personalDetails,
+      ragKnowledgeBase: vaultData.ragKnowledgeBase,
+      careerNotes: vaultData.careerNotes,
+      masterSkills: vaultData.masterSkills,
+      masterExperience: vaultData.masterExperience,
+      masterProjects: vaultData.masterProjects,
+      masterEducation: vaultData.masterEducation,
+      masterCertifications: vaultData.masterCertifications,
+      encryptionVersion: 1,
+    };
+  }
+}

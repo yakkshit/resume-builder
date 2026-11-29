@@ -2320,6 +2320,7 @@ export default function AICareerAssistantChat() {
 
                 return {
                 body: {
+                    userId: userRef.current?.id || undefined,
                     messages,
                     id,
                     model: mid,
