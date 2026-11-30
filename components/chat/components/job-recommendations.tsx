@@ -1,10 +1,12 @@
 "use client";
 
-import { Briefcase, MapPin, DollarSign, Clock, Bookmark, ExternalLink, Link2 } from "lucide-react";
+import { useState } from "react";
+import { Briefcase, MapPin, DollarSign, Clock, Bookmark, ExternalLink, Sparkles, Star } from "lucide-react";
 import { CardTitle } from "@/components/ui/card";
 import { ChatArtifactWindow } from "@/components/chat/chat-artifact-chrome";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { JobMatchingFeed } from "@/components/jobs/job-matching-feed";
 
 interface Job {
   id: number;
@@ -16,6 +18,7 @@ interface Job {
   posted: string;
   match: number;
   link?: string;
+  sponsored?: boolean;
 }
 
 const DEFAULT_JOBS: Job[] = [
@@ -25,6 +28,7 @@ const DEFAULT_JOBS: Job[] = [
 ];
 
 export function JobRecommendations({ data }: { data?: unknown }) {
+  const [viewMode, setViewMode] = useState<"quick" | "feed">("quick");
   const input =
     Array.isArray(data)
       ? data
@@ -85,13 +89,36 @@ export function JobRecommendations({ data }: { data?: unknown }) {
       headerClassName="border-b border-border/50 pb-3 !flex-row !items-center"
       contentClassName="space-y-3 pt-4"
       title={
-        <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-          <Briefcase className="w-4 h-4 text-blue-500" />
-          Job Recommendations
-        </CardTitle>
+        <div className="flex items-center justify-between w-full">
+          <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+            <Briefcase className="w-4 h-4 text-blue-500" />
+            <span>Job Opportunities</span>
+          </CardTitle>
+          <div className="flex items-center gap-1.5">
+            <Button
+              size="sm"
+              variant={viewMode === "quick" ? "secondary" : "ghost"}
+              onClick={() => setViewMode("quick")}
+              className="h-6 text-[11px] px-2"
+            >
+              Quick Picks
+            </Button>
+            <Button
+              size="sm"
+              variant={viewMode === "feed" ? "secondary" : "ghost"}
+              onClick={() => setViewMode("feed")}
+              className="h-6 text-[11px] px-2 text-[#aff33e] flex items-center gap-1"
+            >
+              <Star className="w-3 h-3 fill-[#aff33e]" /> Live Feed
+            </Button>
+          </div>
+        </div>
       }
     >
-        {jobs.map((job) => (
+      {viewMode === "feed" ? (
+        <JobMatchingFeed />
+      ) : (
+        jobs.map((job) => (
           <div
             key={job.id}
             className="p-4 rounded-xl border border-border/60 bg-muted/20 hover:bg-muted/40 hover:border-border transition-all group cursor-pointer"
@@ -122,7 +149,8 @@ export function JobRecommendations({ data }: { data?: unknown }) {
               </Button>
             </div>
           </div>
-        ))}
+        ))
+      )}
     </ChatArtifactWindow>
   );
 }
