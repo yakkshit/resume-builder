@@ -118,6 +118,7 @@ import { ModelProviderIcon } from "@/lib/model-provider-icon";
 import { Plug } from "lucide-react";
 import { getStoredProfile, loadProviderKeys } from "./profile-settings-dialog";
 import { SearchSourcesDrawer } from "./search-sources-drawer";
+import { detectJobDescription } from "@/lib/classifier/job-detection";
 import type { WebSearchResult } from "@/lib/web-search";
 import { useAuth } from "@/lib/auth/auth-provider";
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "@/components/ui/resizable";
@@ -1182,6 +1183,7 @@ function ChatInput({
     const [isFocused, setIsFocused] = useState(false);
     const [ingestingVault, setIngestingVault] = useState(false);
     const [vaultAddedFiles, setVaultAddedFiles] = useState<Record<string, boolean>>({});
+    const jdDetection = useMemo(() => detectJobDescription(value), [value]);
 
     useLayoutEffect(() => {
         const ta = textareaRef.current;
@@ -1316,6 +1318,22 @@ function ChatInput({
                             Yes, Add to Vault
                         </Button>
                     </div>
+                </div>
+            )}
+
+            {/* Auto-detected Job Description Banner */}
+            {jdDetection.isJobDescription && (
+                <div className="mb-2 p-2.5 rounded-2xl border border-[#aff33e]/30 bg-[#aff33e]/10 backdrop-blur-md flex items-center justify-between gap-3 animate-in fade-in slide-in-from-bottom-1 shadow-lg shadow-black/20">
+                    <div className="flex items-center gap-2 text-xs">
+                        <Target className="w-4 h-4 text-[#aff33e] shrink-0" />
+                        <span className="text-neutral-200 font-medium">Job Description Detected</span>
+                        <span className="text-[10px] text-[#aff33e] font-mono px-2 py-0.5 rounded-full bg-[#aff33e]/20 border border-[#aff33e]/30">
+                            Free 0-Token Fit Analysis Ready
+                        </span>
+                    </div>
+                    <span className="text-[11px] text-neutral-400 font-mono hidden sm:inline">
+                        Local ONNX Transformer Active
+                    </span>
                 </div>
             )}
 

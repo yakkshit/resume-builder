@@ -346,9 +346,14 @@ function CvScorerComponent({ score, feedback, jobDescription }: ComponentPropsMa
       headerClassName={CHAT_ARTIFACT_HEADER}
       contentClassName="space-y-5 p-4 pt-0"
       title={
-        <CardTitle className="text-sm flex items-center gap-2 text-white">
-          <Target className="h-4 w-4 text-[#4da5fc]" />
-          CV vs. job description
+        <CardTitle className="text-sm flex items-center justify-between w-full text-white">
+          <div className="flex items-center gap-2">
+            <Target className="h-4 w-4 text-[#4da5fc]" />
+            <span>CV vs. job description</span>
+          </div>
+          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#aff33e]/10 border border-[#aff33e]/30 text-[#aff33e]">
+            Local ONNX • 0 Tokens
+          </span>
         </CardTitle>
       }
     >

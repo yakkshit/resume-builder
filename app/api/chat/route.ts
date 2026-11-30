@@ -18,6 +18,7 @@ import { getTemplateCapacityCheatSheetMarkdown, RESUME_TEMPLATE_LIMITS } from "@
 import { getDoc, doc } from "firebase/firestore"
 import { db, getFirebaseFirestore } from "@/lib/firebase"
 import { decryptVault, loadFromFirebaseVault } from "@/lib/firebase/vault-storage"
+import { detectJobDescription, runInstantJdMatch } from "@/lib/classifier/job-detection"
 
 /** Extract text from message (supports v4 content and v5 parts) */
 const getMsgText = (m: { content?: string; parts?: Array<{ type: string; text?: string }> }) =>
@@ -958,6 +959,28 @@ Escape backslashes and newlines inside JSON strings so the fence stays valid.`
     if (clippedRetrievalContext) {
       systemMessage += `\n\nRetrieved conversation/context snippets (Memory Vault):\n${clippedRetrievalContext}`
     }
+  }
+
+  // Auto-detect Job Description in latest user message and run local ONNX zero-token match
+  try {
+    const lastUserMsg = messages?.filter((m: any) => m.role === "user").slice(-1)[0];
+    const lastUserText = lastUserMsg ? getMsgText(lastUserMsg) : "";
+    if (lastUserText) {
+      const jdDetect = detectJobDescription(lastUserText);
+      if (jdDetect.isJobDescription) {
+        const jdMatch = await runInstantJdMatch(lastUserText, resumeData || chatGlobalProfile || "");
+        systemMessage += `\n\n[Local ONNX Tiny HR Match Telemetry (0 Tokens / Local Transformer)]
+- Auto-Detected Job Description in User Input
+- Deterministic Match Score: ${jdMatch.matchScore}%
+- Fit Likelihood: ${jdMatch.likelihood}
+- Matched Technical Keywords: ${jdMatch.matchedKeywords.join(", ") || "None"}
+- Target Skill Gaps / Missing: ${jdMatch.missingKeywords.join(", ") || "None"}
+- Engine: ${jdMatch.tier}
+Instruction: Explicitly cite this authentic local match score in your response, celebrate their matched competencies, provide actionable recommendations for closing the missing gaps, and offer to tailor their resume to address them.`;
+      }
+    }
+  } catch (err) {
+    console.warn("[chat/route] JD detection notice:", err);
   }
 
   if (!isSmallContext) {
