@@ -294,8 +294,8 @@ const AVAILABLE_MODELS: Record<string, { provider: string; modelId: string; apiK
   "huggingface-streaming": { provider: "huggingface", modelId: "streaming", apiKey: process.env.HUGGINGFACE_API_KEY },
   "huggingface-provider": { provider: "huggingface", modelId: "provider", apiKey: process.env.HUGGINGFACE_API_KEY },
 
-  // FcukOff AI
-  "cedz-hr-qwen": { provider: "fcukoffai", modelId: "cedz-hr-qwen", apiKey: process.env.CEDZ_LLM_API },
+  // CedzLabs Hosted
+  "cedz-hr-qwen": { provider: "cedzlabs-hosted", modelId: "cedz-hr-qwen", apiKey: process.env.CEDZ_LLM_API },
 
   // Local / Custom
   "local-custom": { provider: "local", modelId: "local-custom" },
@@ -652,6 +652,7 @@ export async function POST(req: NextRequest) {
   // Exempt local/custom offline providers that do not require external API keys
   const isKeylessProvider =
     resolvedProvider === "ollama" ||
+    resolvedProvider === "cedzlabs-hosted" ||
     resolvedProvider === "fcukoff-ai" ||
     resolvedProvider === "lingo-ai" ||
     selectedModel === "ollama-local" ||
@@ -1804,6 +1805,7 @@ ${JSON.stringify({
           throw error
         }
 
+      case "cedzlabs-hosted":
       case "fcukoffai":
         try {
           return await handleWithOpenAILike(
@@ -1817,7 +1819,7 @@ ${JSON.stringify({
             customAuth,
           )
         } catch (error: any) {
-          console.error("Error with FcukOff AI model:", error)
+          console.error("Error with CedzLabs Hosted model:", error)
           throw error
         }
 

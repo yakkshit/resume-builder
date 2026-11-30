@@ -1231,6 +1231,7 @@ function ChatInput({
         // Keyless / local offline providers don't need external API keys
         if (
             provider === "ollama" ||
+            provider === "cedzlabs-hosted" ||
             provider === "fcukoff-ai" ||
             provider === "lingo-ai" ||
             modelVal === "ollama-local" ||

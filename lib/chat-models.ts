@@ -365,7 +365,7 @@ export const AVAILABLE_MODELS: AvailableModel[] = [
   { value: "moonshotai/Kimi-K2-Instruct-0905", label: "Kimi K2 0905 (Baseten)", provider: "Baseten" },
 
   // Local & Custom
-  { value: "cedz-hr-qwen", label: "Cedz HR Qwen", provider: "FcukOff AI" },
+  { value: "cedz-hr-qwen", label: "Cedz HR Qwen", provider: "CedzLabs Hosted" },
   { value: "ollama-local", label: "Ollama (Local)", provider: "Ollama" },
   { value: "openai-compatible-aisdk", label: "OpenAI-Compatible / Custom", provider: "OpenAI Compatible" },
 ];
@@ -425,10 +425,11 @@ export function resolveProvider(modelName?: unknown): string {
     if (p.includes("cerebras")) return "cerebras";
     if (p.includes("baseten")) return "baseten";
     if (p.includes("ollama")) return "ollama";
-    if (p.includes("fcukoff")) return "fcukoff-ai";
+    if (p.includes("cedzlabs") || p.includes("fcukoff")) return "cedzlabs-hosted";
     return p;
   }
   const lower = raw.toLowerCase();
+  if (lower.includes("cedz") || lower.includes("fcukoff")) return "cedzlabs-hosted";
   if (lower.startsWith("gemini") || lower.startsWith("vertex")) return "google";
   if (lower.startsWith("gpt") || lower.startsWith("o1") || lower.startsWith("o3") || lower.startsWith("o4") || lower.startsWith("chatgpt")) return "openai";
   if (lower.startsWith("claude")) return "anthropic";
