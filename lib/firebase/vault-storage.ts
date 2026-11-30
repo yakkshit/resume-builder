@@ -7,6 +7,8 @@
 import { getFirebaseAuth, isFirebaseConfigured } from "@/lib/firebase";
 import { tryLocalStorageGet, tryLocalStorageSet } from "@/lib/safe-local-storage";
 
+import { SyncManager } from "@/lib/sync/sync-manager";
+
 export interface FirebasePersonalDetails {
   name: string;
   email: string;
@@ -85,6 +87,17 @@ const FIREBASE_VAULT_RECORD_STORAGE_ID = "cv_fb_vault_v2";
 // In-memory fallback store for Node.js / SSR / testing environments
 export const inMemoryVaultRecordStore = new Map<string, FirebaseVaultRecord>();
 
+export class VersionConflictError extends Error {
+  currentVersion: number;
+  expectedVersion: number;
+  constructor(message: string, expectedVersion: number, currentVersion: number) {
+    super(message);
+    this.name = "VersionConflictError";
+    this.expectedVersion = expectedVersion;
+    this.currentVersion = currentVersion;
+  }
+}
+
 export interface SaveVaultData {
   personalDetails?: FirebasePersonalDetails;
   apiKeys?: FirebaseApiKeys | Record<string, string>;
@@ -102,6 +115,9 @@ export interface SaveVaultData {
   careerVault?: any;
   uid?: string;
   userId?: string;
+  version?: number;
+  expectedVersion?: number;
+  forceOverwrite?: boolean;
 }
 
 /**
@@ -129,7 +145,34 @@ export async function saveToFirebaseVault(
   }
 
   const timestamp = new Date().toISOString();
-  const version = Date.now();
+  const targetUid = uid || "default_user";
+
+  // Check in-memory version for optimistic concurrency
+  let currentDocVersion = 0;
+  if (inMemoryVaultRecordStore.has(targetUid)) {
+    const memRec = inMemoryVaultRecordStore.get(targetUid);
+    if (typeof memRec?.version === "number") {
+      currentDocVersion = memRec.version;
+    }
+  }
+
+  // If expectedVersion is specified and not forceOverwrite, verify concurrency against in-memory state
+  if (
+    vaultData.expectedVersion !== undefined &&
+    !vaultData.forceOverwrite &&
+    currentDocVersion > 0 &&
+    vaultData.expectedVersion !== currentDocVersion
+  ) {
+    throw new VersionConflictError(
+      `Profile was updated in another tab or device. Expected version ${vaultData.expectedVersion}, got ${currentDocVersion}.`,
+      vaultData.expectedVersion,
+      currentDocVersion
+    );
+  }
+
+  const version = currentDocVersion > 0
+    ? currentDocVersion + 1
+    : (vaultData.expectedVersion ? vaultData.expectedVersion + 1 : 1);
 
   let encryptedApiKeys: any = vaultData.apiKeys || {};
   let encryptedGithubToken: string | null | undefined = vaultData.githubToken;
@@ -173,6 +216,9 @@ export async function saveToFirebaseVault(
 
   // Cache in-memory for immediate serverless/process availability
   inMemoryVaultRecordStore.set(uid, record);
+  inMemoryVaultRecordStore.set(targetUid, record);
+  SyncManager.setCache("vault_" + targetUid, record);
+  SyncManager.invalidateCache("profile_" + targetUid);
 
   // Always keep secure local client state in sync
   tryLocalStorageSet(FIREBASE_VAULT_RECORD_STORAGE_ID, JSON.stringify(record));
@@ -182,15 +228,31 @@ export async function saveToFirebaseVault(
     try {
       const auth = getFirebaseAuth();
       const user = auth?.currentUser;
-      const targetUid = uid || user?.uid || "default_user";
 
       // Dynamically import firestore to avoid bundle bloat when unused
-      const { getFirestore, doc, setDoc } = await import("firebase/firestore");
+      const { getFirestore, doc, setDoc, getDoc } = await import("firebase/firestore");
       const { app } = await import("@/lib/firebase");
       if (app) {
         const db = getFirestore(app);
+        const vaultDocRef = doc(db, "users", targetUid, "vault", "secrets");
+
+        // Verify remote concurrency if expectedVersion provided
+        if (vaultData.expectedVersion !== undefined && !vaultData.forceOverwrite) {
+          const snap = await getDoc(vaultDocRef);
+          if (snap.exists()) {
+            const remoteVersion = snap.data()?.version;
+            if (typeof remoteVersion === "number" && vaultData.expectedVersion !== remoteVersion) {
+              throw new VersionConflictError(
+                `Profile was updated in another tab or device. Expected version ${vaultData.expectedVersion}, got ${remoteVersion}.`,
+                vaultData.expectedVersion,
+                remoteVersion
+              );
+            }
+          }
+        }
+
         // Write to vault subcollection
-        await setDoc(doc(db, "users", targetUid, "vault", "secrets"), record, { merge: true });
+        await setDoc(vaultDocRef, record, { merge: true });
         
         // Also sync ragKnowledgeBase to main profile doc so both paths are always unified
         if (vaultData.ragKnowledgeBase) {
@@ -208,6 +270,7 @@ export async function saveToFirebaseVault(
         return { ok: true, savedTo: "firebase", timestamp, version };
       }
     } catch (err) {
+      if (err instanceof VersionConflictError) throw err;
       console.warn("Firestore sync notice (fallback to local vault):", err);
     }
   }
@@ -221,12 +284,22 @@ export async function saveToFirebaseVault(
 export async function loadFromFirebaseVault(uid?: string): Promise<FirebaseVaultRecord | null> {
   const targetUid = uid || "default_user";
 
+  // Fast TTL cache check
+  const cachedFromSync = await SyncManager.getFromCache<FirebaseVaultRecord>("vault_" + targetUid);
+  if (cachedFromSync) {
+    return cachedFromSync;
+  }
+
   // Check in-memory store
   if (inMemoryVaultRecordStore.has(targetUid)) {
-    return inMemoryVaultRecordStore.get(targetUid)!;
+    const data = inMemoryVaultRecordStore.get(targetUid)!;
+    SyncManager.setCache("vault_" + targetUid, data);
+    return data;
   }
   if (inMemoryVaultRecordStore.has("default_user")) {
-    return inMemoryVaultRecordStore.get("default_user")!;
+    const data = inMemoryVaultRecordStore.get("default_user")!;
+    SyncManager.setCache("vault_" + targetUid, data);
+    return data;
   }
 
   // Try remote Firebase Firestore first if configured
@@ -244,6 +317,7 @@ export async function loadFromFirebaseVault(uid?: string): Promise<FirebaseVault
         if (snap.exists()) {
           const remoteData = snap.data() as FirebaseVaultRecord;
           tryLocalStorageSet(FIREBASE_VAULT_RECORD_STORAGE_ID, JSON.stringify(remoteData));
+          SyncManager.setCache("vault_" + targetUid, remoteData);
           return remoteData;
         }
       }
@@ -256,7 +330,9 @@ export async function loadFromFirebaseVault(uid?: string): Promise<FirebaseVault
   const cached = tryLocalStorageGet(FIREBASE_VAULT_RECORD_STORAGE_ID);
   if (cached) {
     try {
-      return JSON.parse(cached) as FirebaseVaultRecord;
+      const data = JSON.parse(cached) as FirebaseVaultRecord;
+      SyncManager.setCache("vault_" + targetUid, data);
+      return data;
     } catch {
       return null;
     }

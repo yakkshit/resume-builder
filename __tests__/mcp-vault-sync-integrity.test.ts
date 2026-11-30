@@ -7,7 +7,7 @@ import {
   VaultVersionConflictError,
   VaultLimitExceededError,
 } from "@/lib/mcp/mcp-tools-catalog";
-import { saveToFirebaseVault, inMemoryVaultRecordStore } from "@/lib/firebase/vault-storage";
+import { saveToFirebaseVault, loadFromFirebaseVault, inMemoryVaultRecordStore } from "@/lib/firebase/vault-storage";
 import {
   sanitizeDataForGitHub,
   syncCareerDatabaseToGitHub,
@@ -84,6 +84,23 @@ describe("MCP Memory Vault, GitHub Encrypted Sync & Profile Identity Integrity",
     const searchData = JSON.parse(searchCall.content[0].text);
     expect(searchData.matchCount).toBeGreaterThan(0);
     expect(searchData.results[0].text).toContain("Formal Verification");
+  });
+
+  it("writes to Firestore vault and preserves fast cache resolution within 5s TTL", async () => {
+    const uid = "test-sync-ttl-user";
+    const startTime = Date.now();
+
+    const res = await saveToFirebaseVault({
+      uid,
+      personalDetails: { name: "Cache Sync User" },
+      ragKnowledgeBase: "# Fast Sync Vault",
+    });
+    expect(res.ok).toBe(true);
+
+    const cached = await loadFromFirebaseVault(uid);
+    expect(cached).toBeDefined();
+    expect(cached?.personalDetails?.name).toBe("Cache Sync User");
+    expect(Date.now() - startTime).toBeLessThan(5000);
   });
 
   // ── BUG #2: GitHub Encrypted Database Push, Pull & Decrypt ─────────────────────

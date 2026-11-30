@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { tryLocalStorageGet, tryLocalStorageSet } from "@/lib/safe-local-storage";
+import { sortChats, groupChatsByDate } from "@/lib/sorting";
 import {
   AVAILABLE_MODELS,
   DEFAULT_CHAT_MODEL,
@@ -114,26 +115,7 @@ function saveToStorage<T>(key: string, value: T) {
 export function useChatSessions() {
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [currentId, setCurrentId] = useState<string>("");
-
-  // Hydrate from localStorage
-  useEffect(() => {
-    const stored = loadFromStorage<ChatSession[]>(SESSIONS_STORAGE_ID, []);
-    if (stored.length > 0) {
-      setSessions(stored);
-      setCurrentId(stored[0].id);
-    } else {
-      const fresh = createSession();
-      setSessions([fresh]);
-      setCurrentId(fresh.id);
-    }
-  }, []);
-
-  // Persist on change
-  useEffect(() => {
-    if (sessions.length > 0) saveToStorage(SESSIONS_STORAGE_ID, sessions);
-  }, [sessions]);
-
-  const currentSession = sessions.find((s) => s.id === currentId) ?? null;
+  const [isLoading, setIsLoading] = useState<boolean>(true);
 
   const createSession = useCallback((): ChatSession => {
     return {
@@ -144,6 +126,31 @@ export function useChatSessions() {
       updatedAt: Date.now(),
     };
   }, []);
+
+  // Hydrate from storage
+  useEffect(() => {
+    const stored = loadFromStorage<ChatSession[]>(SESSIONS_STORAGE_ID, []);
+    if (stored.length > 0) {
+      const sorted = sortChats(stored);
+      setSessions(sorted);
+      setCurrentId(sorted[0].id);
+    } else {
+      const fresh = createSession();
+      setSessions([fresh]);
+      setCurrentId(fresh.id);
+    }
+    setIsLoading(false);
+  }, [createSession]);
+
+  // Persist on change
+  useEffect(() => {
+    if (sessions.length > 0) saveToStorage(SESSIONS_STORAGE_ID, sessions);
+  }, [sessions]);
+
+  const currentSession = sessions.find((s) => s.id === currentId) ?? null;
+
+  const sortedSessions = useMemo(() => sortChats(sessions), [sessions]);
+  const groupedSessions = useMemo(() => groupChatsByDate(sessions), [sessions]);
 
   const addSession = useCallback(() => {
     const s = {
@@ -215,6 +222,9 @@ export function useChatSessions() {
 
   return {
     sessions,
+    sortedSessions,
+    groupedSessions,
+    isLoading,
     currentId,
     setCurrentId,
     currentSession,

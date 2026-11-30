@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
+import { sortWalletActivity } from "@/lib/sorting";
 import {
   Wallet,
   Coins,
@@ -29,6 +30,7 @@ interface WalletTransaction {
   code: string;
   amount: number;
   date: string;
+  redeemedAt?: string;
   description: string;
 }
 
@@ -38,6 +40,7 @@ const DEFAULT_TRANSACTIONS: WalletTransaction[] = [
     code: "WELCOME_CREDIT",
     amount: 1000,
     date: new Date().toLocaleDateString(),
+    redeemedAt: new Date().toISOString(),
     description: "Welcome beta user allocation",
   },
 ];
@@ -55,12 +58,13 @@ export function WalletAndPlansTab() {
   const { toast } = useToast();
   const [promoInput, setPromoInput] = useState("");
   const [isRedeeming, setIsRedeeming] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [balance, setBalance] = useState<number>(1000);
   const [transactions, setTransactions] = useState<WalletTransaction[]>(DEFAULT_TRANSACTIONS);
   const [redeemedCodes, setRedeemedCodes] = useState<string[]>([]);
   const [selectedDonationTier, setSelectedDonationTier] = useState<number>(15);
 
-  // Load from localStorage on mount
+  // Load from storage on mount
   useEffect(() => {
     try {
       const storedBal = localStorage.getItem("career_agent_wallet_balance");
@@ -75,8 +79,12 @@ export function WalletAndPlansTab() {
       if (storedRedeemed) {
         setRedeemedCodes(JSON.parse(storedRedeemed));
       }
-    } catch {}
+    } catch {} finally {
+      setIsLoading(false);
+    }
   }, []);
+
+  const sortedTransactions = useMemo(() => sortWalletActivity(transactions), [transactions]);
 
   // Save changes
   const saveWallet = (newBal: number, newTx: WalletTransaction[], newRedeemed: string[]) => {
@@ -128,6 +136,7 @@ export function WalletAndPlansTab() {
         code,
         amount: reward.amount,
         date: new Date().toLocaleDateString(),
+        redeemedAt: new Date().toISOString(),
         description: `${reward.label} (+${reward.amount.toLocaleString()} Tokens)`,
       };
       const updatedTx = [newTxItem, ...transactions];
@@ -247,25 +256,34 @@ export function WalletAndPlansTab() {
             Wallet Activity &amp; Redemptions
           </h3>
           <div className="space-y-1.5 max-h-48 overflow-y-auto no-scrollbar">
-            {transactions.map((tx) => (
-              <div
-                key={tx.id}
-                className="flex items-center justify-between p-2.5 rounded-lg bg-[#111114] border border-white/[0.04] text-xs"
-              >
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="size-3.5 text-emerald-400 shrink-0" />
-                  <div>
-                    <div className="font-medium text-white">{tx.description}</div>
-                    <div className="text-[10px] text-neutral-500 font-mono">
-                      {tx.code} • {tx.date}
+            {isLoading ? (
+              <div className="space-y-2">
+                <div className="h-10 bg-white/[0.03] animate-pulse rounded-lg border border-white/[0.04]" />
+                <div className="h-10 bg-white/[0.03] animate-pulse rounded-lg border border-white/[0.04]" />
+              </div>
+            ) : sortedTransactions.length === 0 ? (
+              <div className="text-[11px] text-neutral-500 py-3 text-center">No redemptions yet</div>
+            ) : (
+              sortedTransactions.map((tx) => (
+                <div
+                  key={tx.id}
+                  className="flex items-center justify-between p-2.5 rounded-lg bg-[#111114] border border-white/[0.04] text-xs"
+                >
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="size-3.5 text-emerald-400 shrink-0" />
+                    <div>
+                      <div className="font-medium text-white">{tx.description}</div>
+                      <div className="text-[10px] text-neutral-500 font-mono">
+                        {tx.code} • {tx.date}
+                      </div>
                     </div>
                   </div>
+                  <div className="font-mono font-bold text-emerald-400">
+                    +{tx.amount.toLocaleString()}
+                  </div>
                 </div>
-                <div className="font-mono font-bold text-emerald-400">
-                  +{tx.amount.toLocaleString()}
-                </div>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
       </div>

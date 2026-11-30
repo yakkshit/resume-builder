@@ -1,4 +1,6 @@
 
+import { sortTools } from "@/lib/sorting";
+
 export type McpAuthType = "none" | "bearer" | "oauth" | "custom_header";
 
 export interface UserMcpConfig {
@@ -54,7 +56,7 @@ export interface MCPToolDefinition {
   };
 }
 
-export const ALL_MCP_TOOLS: MCPToolDefinition[] = [
+const RAW_MCP_TOOLS: MCPToolDefinition[] = [
   // --- MEMORY VAULT TOOLS ---
   {
     name: "get_memory_vault",
@@ -645,3 +647,5 @@ export const ALL_MCP_TOOLS: MCPToolDefinition[] = [
     },
   },
 ];
+
+export const ALL_MCP_TOOLS: MCPToolDefinition[] = sortTools(RAW_MCP_TOOLS);

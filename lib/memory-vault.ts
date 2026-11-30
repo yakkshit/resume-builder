@@ -1,5 +1,40 @@
 import { tryLocalStorageGet, tryLocalStorageSet } from "@/lib/safe-local-storage";
 import { PROFILE_STORE_ID, type UserProfile } from "@/components/chat/profile-settings-dialog";
+import { sortVaultSections } from "@/lib/sorting";
+
+export interface VaultSection {
+  title: string;
+  content: string;
+}
+
+/**
+ * Parses raw Memory Vault markdown into canonical structured sections and sorts them deterministically
+ */
+export function parseVaultSections(markdown: string): VaultSection[] {
+  if (!markdown) return [];
+  const lines = markdown.split("\n");
+  const sections: VaultSection[] = [];
+  let currentTitle = "";
+  let currentLines: string[] = [];
+
+  for (const line of lines) {
+    if (line.startsWith("#")) {
+      if (currentTitle || currentLines.length > 0) {
+        sections.push({ title: currentTitle || "General", content: currentLines.join("\n").trim() });
+      }
+      currentTitle = line.replace(/^#+\s*/, "").trim();
+      currentLines = [];
+    } else {
+      currentLines.push(line);
+    }
+  }
+
+  if (currentTitle || currentLines.length > 0) {
+    sections.push({ title: currentTitle || "General", content: currentLines.join("\n").trim() });
+  }
+
+  return sortVaultSections(sections);
+}
 
 /**
  * Get current Memory Vault plain markdown content from localStorage.

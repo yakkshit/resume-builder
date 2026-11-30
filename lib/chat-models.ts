@@ -1,3 +1,5 @@
+import { sortModels } from "@/lib/sorting";
+
 /**
  * Curated AI model IDs supported by this project (stable APIs).
  * Grouped by provider for the UI with full capability intelligence.
@@ -209,7 +211,7 @@ export const PROVIDER_CONFIG: Record<string, ProviderConfig> = {
   baseten: { envKey: "BASETEN_API_KEY", settingsTab: "api-keys", label: "Baseten", aliases: ["Baseten"] },
 };
 
-export const AVAILABLE_MODELS: AvailableModel[] = [
+const RAW_AVAILABLE_MODELS: AvailableModel[] = [
   // Google Gemini
   { value: "gemini-4-argon", label: "Gemini 4 Argon (Flagship Reasoning)", provider: "Google" },
   { value: "gemini-3.8-flash", label: "Gemini 3.8 Flash (Next Gen)", provider: "Google" },
@@ -369,6 +371,8 @@ export const AVAILABLE_MODELS: AvailableModel[] = [
   { value: "ollama-local", label: "Ollama (Local)", provider: "Ollama" },
   { value: "openai-compatible-aisdk", label: "OpenAI-Compatible / Custom", provider: "OpenAI Compatible" },
 ];
+
+export const AVAILABLE_MODELS: AvailableModel[] = sortModels(RAW_AVAILABLE_MODELS);
 
 /**
  * Returns the recommended model of the first configured provider.

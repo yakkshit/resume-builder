@@ -85,7 +85,7 @@ import {
   saveProviderKeys,
   EMPTY_PROFILE
 } from "@/components/chat/profile-settings-dialog";
-import { saveToFirebaseVault } from "@/lib/firebase/vault-storage";
+import { saveToFirebaseVault, loadFromFirebaseVault, VersionConflictError } from "@/lib/firebase/vault-storage";
 import { syncUserProfileToFirebase } from "@/lib/firebase/profile-sync";
 import { syncCareerDatabaseToGitHub, downloadSecurityTokenFile, SyncStatus, subscribeSyncStatus, getSyncStatus } from "@/lib/github/github-database-sync";
 import { AVAILABLE_MODELS, useChatSettings } from "@/components/chat/chat-store";
@@ -290,6 +290,8 @@ export default function ProfileDashboardPage() {
   // Save tracking
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
+  const [currentVersion, setCurrentVersion] = useState<number>(0);
+  const [conflictState, setConflictState] = useState<{ remoteVersion: number } | null>(null);
 
   // GitHub background sync subscription
   useEffect(() => {
@@ -356,6 +358,14 @@ export default function ProfileDashboardPage() {
       .catch(() => {
         // Local mode fallback
       });
+
+    loadFromFirebaseVault(user?.id)
+      .then((vaultRec) => {
+        if (vaultRec?.version) {
+          setCurrentVersion(vaultRec.version);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   // Update profile.name whenever firstName or lastName change
@@ -778,32 +788,51 @@ export default function ProfileDashboardPage() {
       }
 
       // Save personal details, memory vault, and API keys to Firebase Secret Vault
-      await saveToFirebaseVault({
-        personalDetails: {
-          name: profile.name || "",
-          email: profile.email || "",
-          phone: profile.phone || "",
-          location: profile.location || "",
-          linkedin: profile.linkedin || "",
-          github: profile.github || "",
-          targetRoles: profile.targetRoles || "",
-          careerNotes: profile.careerNotes || "",
-          profilePicture: profile.profilePicture || "",
-        },
-        apiKeys: {
-          ...keys,
+      try {
+        const vaultRes = await saveToFirebaseVault({
+          personalDetails: {
+            name: profile.name || "",
+            email: profile.email || "",
+            phone: profile.phone || "",
+            location: profile.location || "",
+            linkedin: profile.linkedin || "",
+            github: profile.github || "",
+            targetRoles: profile.targetRoles || "",
+            careerNotes: profile.careerNotes || "",
+            profilePicture: profile.profilePicture || "",
+          },
+          apiKeys: {
+            ...keys,
+            githubToken: profile.githubToken,
+          },
+          encryptionPassphrase: profile.encryptionPassphrase,
           githubToken: profile.githubToken,
-        },
-        encryptionPassphrase: profile.encryptionPassphrase,
-        githubToken: profile.githubToken,
-        githubRepo: profile.githubRepo || "career-agent-database",
-        ragKnowledgeBase: profile.ragKnowledgeBase,
-        masterSkills: profile.masterSkills,
-        masterExperience: profile.masterExperience,
-        masterProjects: profile.masterProjects,
-        masterEducation: profile.masterEducation,
-        masterCertifications: profile.masterCertifications,
-      }).catch((e) => console.warn("Firebase vault sync notice:", e));
+          githubRepo: profile.githubRepo || "career-agent-database",
+          ragKnowledgeBase: profile.ragKnowledgeBase,
+          masterSkills: profile.masterSkills,
+          masterExperience: profile.masterExperience,
+          masterProjects: profile.masterProjects,
+          masterEducation: profile.masterEducation,
+          masterCertifications: profile.masterCertifications,
+          expectedVersion: currentVersion > 0 ? currentVersion : undefined,
+        });
+        if (vaultRes?.version) {
+          setCurrentVersion(vaultRes.version);
+        }
+        setConflictState(null);
+      } catch (e: any) {
+        if (e instanceof VersionConflictError || e?.name === "VersionConflictError") {
+          setConflictState({ remoteVersion: e.currentVersion || currentVersion + 1 });
+          toast({
+            variant: "destructive",
+            title: "Version Conflict",
+            description: "Profile was updated in another tab or device. Please reload or overwrite.",
+          });
+          setIsSaving(false);
+          return;
+        }
+        console.warn("Firebase vault sync notice:", e);
+      }
 
       // Write-through to unified Memory Vault sync endpoint to invalidate MCP tool caches
       if (profile.ragKnowledgeBase) {
@@ -874,6 +903,66 @@ export default function ProfileDashboardPage() {
     setLastName(parts.slice(1).join(" ") || "");
     setHasUnsavedChanges(false);
     toast({ title: "Reset", description: "Reverted changes to last saved state." });
+  };
+
+  const handleReloadLatest = async () => {
+    try {
+      const vaultRec = await loadFromFirebaseVault(user?.id);
+      if (vaultRec) {
+        if (vaultRec.version) setCurrentVersion(vaultRec.version);
+        if (vaultRec.personalDetails) {
+          setProfile((prev) => ({
+            ...prev,
+            ...vaultRec.personalDetails,
+            ragKnowledgeBase: vaultRec.ragKnowledgeBase || prev.ragKnowledgeBase,
+          }));
+        }
+        setConflictState(null);
+        toast({ title: "Profile Reloaded", description: "Loaded the latest profile version from cloud." });
+      }
+    } catch {
+      toast({ variant: "destructive", title: "Reload failed", description: "Could not reload remote profile." });
+    }
+  };
+
+  const handleForceOverwrite = async () => {
+    try {
+      setIsSaving(true);
+      const vaultRes = await saveToFirebaseVault({
+        personalDetails: {
+          name: profile.name || "",
+          email: profile.email || "",
+          phone: profile.phone || "",
+          location: profile.location || "",
+          linkedin: profile.linkedin || "",
+          github: profile.github || "",
+          targetRoles: profile.targetRoles || "",
+          careerNotes: profile.careerNotes || "",
+          profilePicture: profile.profilePicture || "",
+        },
+        apiKeys: {
+          ...keys,
+          githubToken: profile.githubToken,
+        },
+        encryptionPassphrase: profile.encryptionPassphrase,
+        githubToken: profile.githubToken,
+        githubRepo: profile.githubRepo || "career-agent-database",
+        ragKnowledgeBase: profile.ragKnowledgeBase,
+        masterSkills: profile.masterSkills,
+        masterExperience: profile.masterExperience,
+        masterProjects: profile.masterProjects,
+        masterEducation: profile.masterEducation,
+        masterCertifications: profile.masterCertifications,
+        forceOverwrite: true,
+      });
+      if (vaultRes?.version) setCurrentVersion(vaultRes.version);
+      setConflictState(null);
+      toast({ title: "Overwritten", description: "Remote profile overwritten with current tab state." });
+    } catch {
+      toast({ variant: "destructive", title: "Overwrite failed" });
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   // Streamlined, functional sidebar menu categories (unnecessary mock items removed)
@@ -1124,6 +1213,28 @@ export default function ProfileDashboardPage() {
         {/* Content Body */}
         <div className="flex-1 px-8 pb-32">
           <div className="max-w-4xl space-y-6">
+
+            {conflictState && (
+              <div className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/10 backdrop-blur-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <ShieldAlert className="w-5 h-5 text-amber-400 shrink-0" />
+                  <div>
+                    <p className="text-sm font-semibold text-amber-200">Profile Updated in Another Tab or Device</p>
+                    <p className="text-xs text-amber-300/80">
+                      Remote version is v{conflictState.remoteVersion}, but your local tab is at v{currentVersion}.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <Button size="sm" variant="outline" onClick={handleReloadLatest} className="border-amber-500/40 text-amber-200 hover:bg-amber-500/20">
+                    Reload with Latest
+                  </Button>
+                  <Button size="sm" onClick={handleForceOverwrite} className="bg-amber-500 hover:bg-amber-600 text-black font-medium">
+                    Overwrite Remote
+                  </Button>
+                </div>
+              </div>
+            )}
 
             {/* ── TAB 1: PROFILE (MATCHING SCREENSHOT) ─────────────────────────── */}
             {activeTab === "profile" && (

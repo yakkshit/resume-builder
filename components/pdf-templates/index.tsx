@@ -156,6 +156,13 @@ export const coverLetterTemplates = {
   "german-anschreiben": createSafeCoverLetterTemplate(GermanAnschreibenTemplate),
 } as const
 
+import { sortTemplates } from "@/lib/sorting"
+
+// Sorted list of resume template keys based on deterministic registry order
+export const sortedResumeTemplateKeys = sortTemplates(
+  Object.keys(resumeTemplates).map((id) => ({ id, name: id }))
+).map((t) => t.id as keyof typeof resumeTemplates)
+
 // Get resume template by name
 export function getResumeTemplate(templateName: string) {
   const raw = resumeTemplates[templateName as keyof typeof resumeTemplates] || resumeTemplates.modern
