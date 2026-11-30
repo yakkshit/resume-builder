@@ -97,6 +97,8 @@ export const CHAT_MODELS_BY_PROVIDER: Record<string, readonly string[]> = {
     "deepseek-v4-flash-vision-exp",
     "deepseek-v4-flash",
     "deepseek-v4-pro",
+    "deepseek-v3.2",
+    "deepseek-v3",
     "deepseek-chat",
     "deepseek-reasoner",
   ],
@@ -300,7 +302,9 @@ const RAW_AVAILABLE_MODELS: AvailableModel[] = [
   { value: "deepseek-v4-flash-vision-exp", label: "DeepSeek V4 Flash Vision", provider: "DeepSeek" },
   { value: "deepseek-v4-flash", label: "DeepSeek V4 Flash", provider: "DeepSeek" },
   { value: "deepseek-v4-pro", label: "DeepSeek V4 Pro", provider: "DeepSeek" },
-  { value: "deepseek-chat", label: "DeepSeek V3", provider: "DeepSeek" },
+  { value: "deepseek-v3.2", label: "DeepSeek V3.2", provider: "DeepSeek" },
+  { value: "deepseek-v3", label: "DeepSeek V3", provider: "DeepSeek" },
+  { value: "deepseek-chat", label: "DeepSeek Chat (V3)", provider: "DeepSeek" },
   { value: "deepseek-reasoner", label: "DeepSeek R1", provider: "DeepSeek" },
 
   // Moonshot AI (Kimi)
@@ -375,6 +379,32 @@ const RAW_AVAILABLE_MODELS: AvailableModel[] = [
 export const AVAILABLE_MODELS: AvailableModel[] = sortModels(RAW_AVAILABLE_MODELS);
 
 /**
+ * Legacy and shorthand model aliases mapped to canonical model IDs.
+ */
+export const MODEL_ALIASES: Record<string, string> = {
+  "gpt-4": "gpt-4o",
+  "gpt-4-turbo": "gpt-4o",
+  "gpt-3.5": "gpt-3.5-turbo",
+  "claude-2": "claude-3-5-sonnet",
+  "claude-3-sonnet": "claude-3-7-sonnet",
+  "gemini-pro": "gemini-2.5-flash",
+  "gemini-1.5-pro": "gemini-2.5-pro",
+  "gemini-1.5-flash": "gemini-2.5-flash",
+  "deepseek-v2": "deepseek-v3",
+  "deepseek-chat-legacy": "deepseek-chat",
+};
+
+/**
+ * Resolves a model name through alias mapping if applicable.
+ */
+export function resolveModelAlias(modelName?: string | null): string {
+  if (!modelName || typeof modelName !== "string") return "";
+  const trimmed = modelName.trim();
+  const lower = trimmed.toLowerCase();
+  return MODEL_ALIASES[lower] || trimmed;
+}
+
+/**
  * Returns the recommended model of the first configured provider.
  * If zero providers are configured or configuredProviders is empty, returns null.
  */
@@ -405,7 +435,8 @@ export function resolveProvider(modelName?: unknown): string {
   if (typeof modelName !== "string" || !modelName.trim()) {
     return "google";
   }
-  const raw = modelName.trim();
+  const canonical = resolveModelAlias(modelName.trim());
+  const raw = canonical || modelName.trim();
   const found = AVAILABLE_MODELS.find(
     (m) => m.value.toLowerCase() === raw.toLowerCase()
   );

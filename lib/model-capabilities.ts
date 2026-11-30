@@ -1,3 +1,5 @@
+import { resolveModelAlias } from "@/lib/chat-models";
+
 /**
  * Centralized Model Capabilities Registry
  *
@@ -299,6 +301,8 @@ export const MODEL_CAPABILITIES_MAP: Record<string, ModelCapabilities> = {
   "deepseek-v4-flash-vision-exp": { ...STANDARD_MULTIMODAL },
   "deepseek-v4-flash": { ...REASONING_TEXT_TOOLS },
   "deepseek-v4-pro": { ...REASONING_TEXT_TOOLS },
+  "deepseek-v3.2": { ...REASONING_TEXT_TOOLS },
+  "deepseek-v3": { ...TEXT_ONLY_TOOLS },
   "deepseek-chat": { ...TEXT_ONLY_TOOLS },
   "deepseek-reasoner": { ...REASONING_TEXT_TOOLS },
 
@@ -474,10 +478,11 @@ export const MODEL_CAPABILITIES_MAP: Record<string, ModelCapabilities> = {
  */
 export function getModelCapabilities(modelId?: string): ModelCapabilities {
   if (!modelId) return { ...TEXT_ONLY_TOOLS };
-  const exact = MODEL_CAPABILITIES_MAP[modelId];
+  const canonical = resolveModelAlias(modelId);
+  const exact = MODEL_CAPABILITIES_MAP[canonical] || MODEL_CAPABILITIES_MAP[modelId];
   if (exact) return exact;
 
-  const m = modelId.toLowerCase();
+  const m = canonical.toLowerCase();
 
   // Gemini family
   if (m.includes("gemini")) {

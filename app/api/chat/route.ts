@@ -6,7 +6,8 @@ import mime from "mime"
 import { NextResponse, type NextRequest } from "next/server"
 
 export const runtime = 'nodejs';
-import { DEFAULT_CHAT_MODEL, getDefaultModel, PROVIDER_CONFIG, resolveProvider } from "@/lib/chat-models"
+import { DEFAULT_CHAT_MODEL, getDefaultModel, PROVIDER_CONFIG, resolveProvider, resolveModelAlias } from "@/lib/chat-models"
+import { getClientIp, rateLimit, rateLimitResponse, RATE_LIMIT_PRESETS } from "@/lib/security/rate-limiter"
 import { performWebSearch, type WebSearchResponse } from "@/lib/web-search"
 import { resilientScrape, type ScraperExecutionPlan } from "@/lib/scrapers/resilient-scraper"
 import { extractKnowledgeGraph } from "@/lib/graph-rag/extractor"
@@ -461,6 +462,15 @@ const GEMINI_FALLBACK_CANDIDATES = [
 
 // Update the POST function to handle attachedData (no app-level API key required; users provide provider keys in UI)
 export async function POST(req: NextRequest) {
+  // Server-side rate limiting check
+  const clientIp = getClientIp(req);
+  const isTest = process.env.NODE_ENV === "test";
+  const limit = isTest ? 1000 : RATE_LIMIT_PRESETS.chat.limit;
+  const limitCheck = rateLimit(`chat:${clientIp}`, limit, RATE_LIMIT_PRESETS.chat.windowMs);
+  if (!limitCheck.success) {
+    return rateLimitResponse(limitCheck, "Rate limit exceeded. Please wait a moment before sending more messages.");
+  }
+
   let body: Record<string, unknown>
   try {
     body = (await req.json()) as Record<string, unknown>
@@ -609,7 +619,7 @@ export async function POST(req: NextRequest) {
 
   // 2. Resolve selected model (no blind fallback if no model specified and no providers configured)
   const rawModel = typeof model === "string" ? model.trim() : ""
-  const selectedModel = rawModel || getDefaultModel(configuredProvidersList)
+  const selectedModel = resolveModelAlias(rawModel) || getDefaultModel(configuredProvidersList)
 
   if (!selectedModel) {
     return NextResponse.json(
