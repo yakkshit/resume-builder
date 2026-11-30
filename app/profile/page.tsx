@@ -61,6 +61,7 @@ import {
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { sanitizeHandle, validateHandle } from "@/lib/handle-validation";
 import { motion, AnimatePresence } from "framer-motion";
 import { ModelProviderIcon } from "@/lib/model-provider-icon";
 import { Button } from "@/components/ui/button";
@@ -1269,22 +1270,35 @@ export default function ProfileDashboardPage() {
                 {/* Card 2: Handle, Links, Public Profile */}
                 <div className="rounded-2xl border border-white/[0.08] bg-[#16161a] p-5 sm:p-6 space-y-5 shadow-xl">
                   {/* Handle Row */}
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/[0.06] pb-4">
-                    <Label className="text-xs font-medium text-neutral-300">Handle</Label>
-                    <div className="flex items-center gap-1.5 text-xs sm:text-sm font-mono text-neutral-300">
-                      <span className="text-neutral-500">career.ai/@</span>
-                      <input
-                        type="text"
-                        value={profile.handle ?? ""}
-                        placeholder={firstName ? firstName.toLowerCase() : "username"}
-                        onChange={(e) => {
-                          const sanitized = e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, "");
-                          setProfile((p) => ({ ...p, handle: sanitized }));
-                          markChanged();
-                        }}
-                        className="bg-transparent border-b border-white/20 px-1 py-0.5 text-white focus:outline-none focus:border-indigo-400 font-mono text-xs sm:text-sm w-36"
-                      />
+                  <div className="flex flex-col gap-2 border-b border-white/[0.06] pb-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <Label className="text-xs font-medium text-neutral-300">Handle</Label>
+                      <div className="flex items-center gap-1.5 text-xs sm:text-sm font-mono text-neutral-300">
+                        <span className="text-neutral-500">career.ai/@</span>
+                        <input
+                          type="text"
+                          value={profile.handle ?? ""}
+                          placeholder={firstName ? sanitizeHandle(firstName) : "username"}
+                          onChange={(e) => {
+                            const sanitized = sanitizeHandle(e.target.value);
+                            setProfile((p) => ({ ...p, handle: sanitized }));
+                            markChanged();
+                          }}
+                          className={cn(
+                            "bg-transparent border-b px-1 py-0.5 text-white focus:outline-none font-mono text-xs sm:text-sm w-36 transition-colors",
+                            profile.handle && !validateHandle(profile.handle).valid
+                              ? "border-amber-500/80 focus:border-amber-400 text-amber-200"
+                              : "border-white/20 focus:border-indigo-400"
+                          )}
+                        />
+                      </div>
                     </div>
+                    {profile.handle && !validateHandle(profile.handle).valid && (
+                      <div className="flex items-center gap-1.5 text-[11px] text-amber-400 bg-amber-400/10 border border-amber-400/20 px-2.5 py-1 rounded-lg">
+                        <AlertCircle className="size-3 shrink-0" />
+                        <span>{validateHandle(profile.handle).error}</span>
+                      </div>
+                    )}
                   </div>
 
                   {/* Links Row */}
