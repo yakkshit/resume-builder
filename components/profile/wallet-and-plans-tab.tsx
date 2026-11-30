@@ -487,15 +487,13 @@ export function WalletAndPlansTab() {
             Secure payment link processed directly by CedzLabs.
           </div>
 
-          <a
-            href="https://www.cedzlabs.com//_paylink/AZWlkIpg"
-            target="_blank"
-            rel="noopener noreferrer"
+          <Link
+            href="/donate"
             className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-xs bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/30 transition-all active:scale-95 shrink-0"
           >
-            <span>Donate €{selectedDonationTier} via CedzLabs PayLink</span>
+            <span>Donate €{selectedDonationTier} via CedzLabs Support</span>
             <ExternalLink className="size-3.5" />
-          </a>
+          </Link>
         </div>
       </div>
     </div>

@@ -29,7 +29,7 @@ export function DonationWidget() {
                   <span style=font-size:14px;font-weight:400;line-height:18px;text-overflow:ellipsis;overflow:hidden;max-width:100%;vertical-align:bottom>🙏 Support Our Work! If you find this tool helpful, consider making a small donation to help us improve and keep it free for everyone. Every contribution makes a difference! ❤️</span>
                 </div>
                 <div style=display:flex;flex-direction:row;width:100%>
-                  <a href="https://www.cedzlabs.com//_paylink/AZWlkIpg" target="_blank" style="width:100%">
+                  <a href="/donate" style="width:100%">
                     <button style="background-color:black;width:100%;justify-content:center;text-align:center;height:36px;border-radius:18px;border:0;min-width:84px;padding:0 23px;text-decoration:none;user-select:none;white-spacer:nowrap;cursor:pointer;color: white;">
                       <span style=text-overflow:ellipsis;overflow:hidden;max-width:100%;vertical-align:bottom>Pay Now</span>
                     </button>
