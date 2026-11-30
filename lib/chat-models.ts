@@ -213,6 +213,15 @@ export const PROVIDER_CONFIG: Record<string, ProviderConfig> = {
   baseten: { envKey: "BASETEN_API_KEY", settingsTab: "api-keys", label: "Baseten", aliases: ["Baseten"] },
 };
 
+// Feature flags for hosted and beta models
+export const HOSTED_PROVIDER_ENABLED =
+  process.env.NEXT_PUBLIC_HOSTED_PROVIDER_ENABLED === "true" ||
+  process.env.HOSTED_PROVIDER_ENABLED === "true";
+
+export const BETA_MODELS_ENABLED =
+  process.env.NEXT_PUBLIC_BETA_MODELS_ENABLED === "true" ||
+  process.env.BETA_MODELS_ENABLED === "true";
+
 const RAW_AVAILABLE_MODELS: AvailableModel[] = [
   // Google Gemini
   { value: "gemini-4-argon", label: "Gemini 4 Argon (Flagship Reasoning)", provider: "Google" },
@@ -371,6 +380,20 @@ const RAW_AVAILABLE_MODELS: AvailableModel[] = [
   { value: "moonshotai/Kimi-K2-Instruct-0905", label: "Kimi K2 0905 (Baseten)", provider: "Baseten" },
 
   // Local & Custom
+  ...(HOSTED_PROVIDER_ENABLED
+    ? [{ value: "cedz-hr-qwen", label: "Cedz HR Qwen", provider: "CedzLabs Hosted" }]
+    : []),
+  ...(BETA_MODELS_ENABLED
+    ? [
+        { value: "ollama-local", label: "Ollama (Local)", provider: "Ollama" },
+        { value: "openai-compatible-aisdk", label: "OpenAI-Compatible / Custom", provider: "OpenAI Compatible" },
+      ]
+    : []),
+];
+
+/** Full catalog of all supported models (including gated/hosted) for provider resolution */
+export const ALL_SUPPORTED_MODELS: AvailableModel[] = [
+  ...RAW_AVAILABLE_MODELS,
   { value: "cedz-hr-qwen", label: "Cedz HR Qwen", provider: "CedzLabs Hosted" },
   { value: "ollama-local", label: "Ollama (Local)", provider: "Ollama" },
   { value: "openai-compatible-aisdk", label: "OpenAI-Compatible / Custom", provider: "OpenAI Compatible" },
@@ -412,10 +435,16 @@ export function getDefaultModel(configuredProviders?: string[]): string | null {
   if (!configuredProviders || configuredProviders.length === 0) {
     return null;
   }
-  const normalized = configuredProviders.map((p) => p.toLowerCase().trim()).filter(Boolean);
+  const normalized = configuredProviders
+    .map((p) => p.toLowerCase().trim())
+    .filter((p) => p && p !== "cedzlabs-hosted" && p !== "fcukoffai");
   if (normalized.length === 0) return null;
 
   for (const prov of normalized) {
+    if (prov === "google" || prov === "gemini") {
+      const geminiMatch = AVAILABLE_MODELS.find((m) => m.value === "gemini-2.5-flash");
+      if (geminiMatch) return geminiMatch.value;
+    }
     const match = AVAILABLE_MODELS.find((m) => {
       const p = m.provider.toLowerCase();
       if (prov === "google" || prov === "gemini") {
@@ -437,9 +466,9 @@ export function resolveProvider(modelName?: unknown): string {
   }
   const canonical = resolveModelAlias(modelName.trim());
   const raw = canonical || modelName.trim();
-  const found = AVAILABLE_MODELS.find(
-    (m) => m.value.toLowerCase() === raw.toLowerCase()
-  );
+  const found =
+    ALL_SUPPORTED_MODELS.find((m) => m.value.toLowerCase() === raw.toLowerCase()) ||
+    AVAILABLE_MODELS.find((m) => m.value.toLowerCase() === raw.toLowerCase());
   if (found) {
     const p = found.provider.toLowerCase();
     if (p.includes("google") || p.includes("vertex")) return "google";

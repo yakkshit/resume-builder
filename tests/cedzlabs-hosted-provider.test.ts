@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { AVAILABLE_MODELS, resolveProvider } from "@/lib/chat-models";
+import { AVAILABLE_MODELS, ALL_SUPPORTED_MODELS, resolveProvider, HOSTED_PROVIDER_ENABLED } from "@/lib/chat-models";
 
 describe("CedzLabs Hosted Provider Rename & Preservation (P1)", () => {
   it("resolves cedz-hr-qwen to cedzlabs-hosted provider", () => {
@@ -13,9 +13,15 @@ describe("CedzLabs Hosted Provider Rename & Preservation (P1)", () => {
     );
     expect(fcukoffModels).toHaveLength(0);
 
-    const cedzModel = AVAILABLE_MODELS.find((m) => m.value === "cedz-hr-qwen");
-    expect(cedzModel).toBeDefined();
-    expect(cedzModel?.provider).toBe("CedzLabs Hosted");
+    // Gated behind HOSTED_PROVIDER_ENABLED (false by default)
+    expect(HOSTED_PROVIDER_ENABLED).toBe(false);
+    const cedzModelInUI = AVAILABLE_MODELS.find((m) => m.value === "cedz-hr-qwen");
+    expect(cedzModelInUI).toBeUndefined();
+
+    // Preserved in backend catalog
+    const cedzModelInCatalog = ALL_SUPPORTED_MODELS.find((m) => m.value === "cedz-hr-qwen");
+    expect(cedzModelInCatalog).toBeDefined();
+    expect(cedzModelInCatalog?.provider).toBe("CedzLabs Hosted");
   });
 
   it("handles case-insensitive and legacy aliases gracefully without crashing", () => {

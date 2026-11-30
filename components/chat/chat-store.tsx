@@ -243,9 +243,15 @@ export function useChatSettings() {
   useEffect(() => {
     const stored = loadFromStorage<Partial<ChatSettings>>(SETTINGS_STORAGE_ID, {});
     // Secrets must NOT persist in browser storage; merge so new keys get defaults.
+    const effectiveModel =
+      stored.model && stored.model !== "cedz-hr-qwen" && AVAILABLE_MODELS.some((m) => m.value === stored.model)
+        ? stored.model
+        : DEFAULT_CHAT_MODEL;
+
     setSettings({
       ...DEFAULT_SETTINGS,
       ...stored,
+      model: effectiveModel,
       apiKey: "",
       vercelOidcToken: "",
       openaiTranscriptionApiKey: "",

@@ -145,8 +145,32 @@ function ChatInlineErrorBanner({ error, router }: { error: any; router: any }) {
     if (!error) return null;
     const isNoProviderKey = error.code === "NO_PROVIDER_KEY";
     const isNoModel = error.code === "NO_MODEL_AVAILABLE";
+    const isUnreachable = error.code === "PROVIDER_UNREACHABLE";
+    const isFallback = error.code === "FALLBACK_SWITCHED";
 
-    if (!isNoProviderKey && !isNoModel) return null;
+    let displayMessage = error.message || "";
+    // Sanitize any raw JSON string
+    if (typeof displayMessage === "string" && displayMessage.trim().startsWith("{")) {
+        try {
+            const parsed = JSON.parse(displayMessage);
+            displayMessage = parsed.message || parsed.error || "The AI provider encountered a connection error.";
+            if (displayMessage === "fetch failed") {
+                displayMessage = "The AI provider endpoint is unreachable. Please select a different model in the selector.";
+            }
+        } catch {
+            displayMessage = "The AI provider encountered a connection error.";
+        }
+    }
+
+    const title = isNoProviderKey
+        ? "No API Key Configured"
+        : isNoModel
+        ? "No AI Model Available"
+        : isUnreachable
+        ? "Provider Temporarily Unreachable"
+        : isFallback
+        ? "Model Automatically Switched"
+        : "AI Provider Notice";
 
     return (
         <div className="bg-amber-900/20 border border-amber-700/50 rounded-lg p-4 my-4 mx-auto max-w-2xl w-full">
@@ -158,10 +182,10 @@ function ChatInlineErrorBanner({ error, router }: { error: any; router: any }) {
                 </div>
                 <div className="flex-1">
                     <h3 className="text-sm font-medium text-amber-200">
-                        {isNoProviderKey ? "No API Key Configured" : "No AI Model Available"}
+                        {title}
                     </h3>
                     <p className="mt-1 text-sm text-amber-100/80">
-                        {error.message ||
+                        {displayMessage ||
                             (isNoProviderKey
                                 ? `No API key configured for ${error.provider || "selected provider"}. Please add one to start chatting.`
                                 : "Please configure at least one AI provider to start chatting.")}
@@ -1233,11 +1257,8 @@ function ChatInput({
         // Keyless / local offline providers don't need external API keys
         if (
             provider === "ollama" ||
-            provider === "cedzlabs-hosted" ||
-            provider === "fcukoff-ai" ||
             provider === "lingo-ai" ||
             modelVal === "ollama-local" ||
-            modelVal === "cedz-hr-qwen" ||
             modelVal === "lingo-ai"
         ) {
             return true;
@@ -2076,6 +2097,7 @@ export default function AICareerAssistantChat() {
     const [activeSideTab, setActiveSideTab] = useState<"webview" | "stage">("stage");
     const isSplitLayout = webviewOpen || activeStageComponent !== null;
     const [attachedFiles, setAttachedFiles] = useState<File[]>([]);
+    const [fallbackNotice, setFallbackNotice] = useState<string | null>(null);
     const scrollRef = useRef<HTMLDivElement>(null);
     const bottomAnchorRef = useRef<HTMLDivElement>(null);
     const toasterRef = useRef<ToasterRef>(null);
@@ -2505,6 +2527,23 @@ export default function AICareerAssistantChat() {
             if (msg.includes("no_provider_key") || msg.includes("no_model_available")) {
                 return;
             }
+            if (msg.includes("provider_unreachable") || msg.includes("fetch failed")) {
+                // Auto-fallback: check if another configured provider exists
+                const candidate = AVAILABLE_MODELS.find(
+                    (m) => m.value !== settings.model && hasConfiguredKey(m.value)
+                );
+                const fallbackModel = candidate?.value || (hasConfiguredKey("gemini-2.5-flash") ? "gemini-2.5-flash" : null);
+
+                if (fallbackModel && fallbackModel !== settings.model) {
+                    const prevLabel = AVAILABLE_MODELS.find((m) => m.value === settings.model)?.label || settings.model;
+                    const nextLabel = AVAILABLE_MODELS.find((m) => m.value === fallbackModel)?.label || fallbackModel;
+                    updateSettings({ model: fallbackModel });
+                    setFallbackNotice(`${prevLabel} is unavailable — switched to ${nextLabel}.`);
+                    reload();
+                    return;
+                }
+                return;
+            }
             if (msg.includes("invalid model") || msg.includes("not configured")) {
                 showToast("warning", "This chat model is not supported or is misconfigured. Pick another model in the composer.");
                 return;
@@ -2526,11 +2565,17 @@ export default function AICareerAssistantChat() {
     });
 
     const parsedChatError = useMemo(() => {
+        if (fallbackNotice) {
+            return {
+                code: "FALLBACK_SWITCHED",
+                message: fallbackNotice,
+            };
+        }
         if (!error) return null;
         if ((error as any).code) return error as any;
         try {
             const parsed = JSON.parse(error.message);
-            if (parsed && typeof parsed === "object" && parsed.code) {
+            if (parsed && typeof parsed === "object") {
                 return parsed;
             }
         } catch {}
@@ -2541,8 +2586,11 @@ export default function AICareerAssistantChat() {
         if (msg.includes("no_model_available")) {
             return { code: "NO_MODEL_AVAILABLE", message: error.message };
         }
+        if (msg.includes("provider_unreachable") || msg.includes("fetch failed")) {
+            return { code: "PROVIDER_UNREACHABLE", message: error.message };
+        }
         return error as any;
-    }, [error]);
+    }, [error, fallbackNotice]);
 
     const lastMergedAssistantIdRef = useRef<string | null>(null);
     const resumeCvHintShownForAssistantIdRef = useRef<string | null>(null);
@@ -3091,11 +3139,22 @@ export default function AICareerAssistantChat() {
                     onOpenCommandPalette={() => setCommandPaletteOpen(true)}
                 />
 
-                {/* Error banner */}
-                {error && parsedChatError?.code !== "NO_PROVIDER_KEY" && parsedChatError?.code !== "NO_MODEL_AVAILABLE" && (
+                {/* Error banner - Suppress handled codes and never render raw JSON */}
+                {error && parsedChatError?.code !== "NO_PROVIDER_KEY" && parsedChatError?.code !== "NO_MODEL_AVAILABLE" && parsedChatError?.code !== "PROVIDER_UNREACHABLE" && parsedChatError?.code !== "FALLBACK_SWITCHED" && (
                     <div className="fixed top-14 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 bg-destructive/10 border border-destructive/30 text-destructive rounded-xl px-4 py-2 text-xs shadow-lg">
                         <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
-                        <span>{error.message?.slice(0, 120) ?? "An error occurred"}</span>
+                        <span>{(() => {
+                            const raw = error.message ?? "";
+                            if (raw.trim().startsWith("{")) {
+                                try {
+                                    const parsed = JSON.parse(raw);
+                                    return parsed.message || parsed.error || "An error occurred while generating response.";
+                                } catch {
+                                    return "An error occurred while generating response.";
+                                }
+                            }
+                            return raw.slice(0, 120) || "An error occurred";
+                        })()}</span>
                     </div>
                 )}
 

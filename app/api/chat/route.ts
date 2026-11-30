@@ -6,7 +6,7 @@ import mime from "mime"
 import { NextResponse, type NextRequest } from "next/server"
 
 export const runtime = 'nodejs';
-import { DEFAULT_CHAT_MODEL, getDefaultModel, PROVIDER_CONFIG, resolveProvider, resolveModelAlias } from "@/lib/chat-models"
+import { DEFAULT_CHAT_MODEL, getDefaultModel, PROVIDER_CONFIG, resolveProvider, resolveModelAlias, HOSTED_PROVIDER_ENABLED } from "@/lib/chat-models"
 import { getClientIp, rateLimit, rateLimitResponse, RATE_LIMIT_PRESETS } from "@/lib/security/rate-limiter"
 import { performWebSearch, type WebSearchResponse } from "@/lib/web-search"
 import { resilientScrape, type ScraperExecutionPlan } from "@/lib/scrapers/resilient-scraper"
@@ -61,12 +61,31 @@ function streamTextToResponse(
           err?.message?.includes("API_KEY_INVALID") ||
           err?.message?.includes("invalid_api_key") ||
           err?.message?.includes("Incorrect API key")
+
+        const isNetworkError =
+          err?.name === "TypeError" ||
+          err?.message?.includes("fetch failed") ||
+          err?.message?.includes("ENOTFOUND") ||
+          err?.message?.includes("ECONNREFUSED") ||
+          err?.message?.includes("ETIMEDOUT") ||
+          (!err?.status && !err?.statusCode)
+
         if (isKeyError) {
           writer.write({
             type: "error",
             error: {
               code: "INVALID_API_KEY",
               message: "Your API key is invalid or expired. Please update it in Settings → API Keys.",
+              provider: providerName,
+              action: "settings/api-keys",
+            },
+          } as any)
+        } else if (isNetworkError) {
+          writer.write({
+            type: "error",
+            error: {
+              code: "PROVIDER_UNREACHABLE",
+              message: `The AI provider (${providerName}) is currently unreachable.`,
               provider: providerName,
               action: "settings/api-keys",
             },
@@ -619,7 +638,15 @@ export async function POST(req: NextRequest) {
 
   // 2. Resolve selected model (no blind fallback if no model specified and no providers configured)
   const rawModel = typeof model === "string" ? model.trim() : ""
-  const selectedModel = resolveModelAlias(rawModel) || getDefaultModel(configuredProvidersList)
+  let selectedModel = resolveModelAlias(rawModel) || getDefaultModel(configuredProvidersList)
+
+  // Gate cedz-hr-qwen behind feature flag; if disabled and another configured provider exists, auto-fallback
+  if (selectedModel === "cedz-hr-qwen" && !HOSTED_PROVIDER_ENABLED) {
+    const fallback = getDefaultModel(configuredProvidersList)
+    if (fallback && fallback !== "cedz-hr-qwen") {
+      selectedModel = fallback
+    }
+  }
 
   if (!selectedModel) {
     return NextResponse.json(
@@ -634,6 +661,20 @@ export async function POST(req: NextRequest) {
 
   // 3. Resolve the provider for the selected model
   const resolvedProvider = resolveProvider(selectedModel)
+
+  // If still cedzlabs-hosted and hosted provider is disabled (no alternative configured)
+  if (resolvedProvider === "cedzlabs-hosted" && !HOSTED_PROVIDER_ENABLED) {
+    return NextResponse.json(
+      {
+        code: "PROVIDER_UNREACHABLE",
+        provider: "cedzlabs-hosted",
+        model: selectedModel,
+        action: "settings/api-keys",
+        message: "The CedzLabs Hosted provider is currently unavailable. Please configure an AI provider in Settings → API Keys.",
+      },
+      { status: 503 }
+    )
+  }
 
   // 4. Resolve effective key for this provider (Priority: serverKeys > client payload > profile > env)
   const providerConf = PROVIDER_CONFIG[resolvedProvider]
@@ -663,12 +704,10 @@ export async function POST(req: NextRequest) {
   // Exempt local/custom offline providers that do not require external API keys
   const isKeylessProvider =
     resolvedProvider === "ollama" ||
-    resolvedProvider === "cedzlabs-hosted" ||
-    resolvedProvider === "fcukoff-ai" ||
     resolvedProvider === "lingo-ai" ||
     selectedModel === "ollama-local" ||
-    selectedModel === "cedz-hr-qwen" ||
     selectedModel === "lingo-ai" ||
+    (HOSTED_PROVIDER_ENABLED && (resolvedProvider === "cedzlabs-hosted" || selectedModel === "cedz-hr-qwen")) ||
     (selectedModel === "openai-compatible-aisdk" && !apiKey && !cleanKey(process.env.OPENAI_COMPATIBLE_API_KEY))
 
   if (!effectiveKey && !isKeylessProvider) {
@@ -1924,6 +1963,26 @@ ${JSON.stringify({
     }
     
     const errorMessage = error.message || ""
+    const isNetworkError =
+      error?.name === "TypeError" ||
+      errorMessage.includes("fetch failed") ||
+      errorMessage.includes("ENOTFOUND") ||
+      errorMessage.includes("ECONNREFUSED") ||
+      errorMessage.includes("ETIMEDOUT") ||
+      (!error?.status && !error?.statusCode)
+
+    if (isNetworkError) {
+      return NextResponse.json(
+        {
+          code: "PROVIDER_UNREACHABLE",
+          provider: resolvedProvider,
+          message: `The AI provider (${resolvedProvider}) is currently unreachable.`,
+          action: "settings/api-keys",
+        },
+        { status: 503 }
+      )
+    }
+
     let userMessage = errorMessage || "There was an error processing your request. Please try again later."
     
     if (errorMessage.includes("exceeds the available context size") || errorMessage.includes("context length") || errorMessage.includes("tokens) exceeds")) {
