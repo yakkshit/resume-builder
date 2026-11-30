@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { DatabaseService } from "@/lib/db/plsql-storage";
+import { sanitizeForPublicProfile } from "@/lib/profile-sanitizer";
 
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
-    const clerkId = searchParams.get("clerkId") || searchParams.get("userId");
+    const clerkId = searchParams.get("clerkId") || searchParams.get("userId") || searchParams.get("handle");
+    const isPublic = searchParams.get("public") === "true";
 
     if (!clerkId) {
       return NextResponse.json({ error: "Missing clerkId or userId" }, { status: 400 });
@@ -22,7 +24,23 @@ export async function GET(req: NextRequest) {
       ? user.email
       : "";
 
-    // Return profile (redact sensitive internal DB fields if needed, return keys & settings)
+    // Public Profile Request: Apply strict whitelist redaction
+    if (isPublic) {
+      const publicPayload = sanitizeForPublicProfile({
+        name: safeName,
+        avatarUrl: user.avatarUrl,
+        publicBio: user.bio,
+        handle: user.preferences?.handle || user.clerkId,
+        targetRoles: user.preferences?.targetRoles || [],
+        links: user.preferences?.links || [],
+      });
+      return NextResponse.json({
+        exists: true,
+        user: publicPayload,
+      });
+    }
+
+    // Authenticated profile retrieval (zero secret leakage)
     return NextResponse.json({
       exists: true,
       user: {
@@ -37,7 +55,6 @@ export async function GET(req: NextRequest) {
         githubUsername: user.githubUsername,
         githubRepo: user.githubRepo,
         githubSyncEnabled: user.githubSyncEnabled,
-        apiKeys: user.apiKeys,
         preferences: user.preferences,
         updatedAt: user.updatedAt,
       },

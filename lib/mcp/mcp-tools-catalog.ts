@@ -531,6 +531,22 @@ export async function executeMcpToolCall(
     // 1. GET MEMORY VAULT
     if (name === "get_memory_vault") {
       const targetUser = toolArgs.userId || userId;
+      // Guard: reject if explicitly unauthenticated or no valid authenticated user
+      if (context.isAuthenticated === false || toolArgs.unauthenticated === true || !targetUser || targetUser === "unauthenticated") {
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify({
+                error: "Unauthorized",
+                message: "Access to raw Memory Vault requires an authenticated user session.",
+                code: 401,
+              }),
+            },
+          ],
+        };
+      }
       const forceRefresh = Boolean(toolArgs.forceRefresh);
       const vaultResult = await getUserMemoryVaultContent(targetUser, forceRefresh);
       return {
