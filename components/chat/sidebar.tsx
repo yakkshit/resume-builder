@@ -284,6 +284,14 @@ export function ChatSidebar({
   // Desktop Expanded Sidebar & Mobile Drawer
   return (
     <TooltipProvider delayDuration={150}>
+      {/* Mobile Backdrop Overlay */}
+      {isOpen && (
+        <div
+          onClick={onClose}
+          className="fixed inset-0 bg-black/60 backdrop-blur-xs z-25 md:hidden animate-in fade-in duration-200"
+          aria-hidden="true"
+        />
+      )}
       <aside
         className={cn(
           "flex flex-col justify-between w-64 h-full bg-[#141416] border-r border-white/5 z-30 shrink-0 select-none transition-all duration-200",

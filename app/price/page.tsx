@@ -53,7 +53,7 @@ export default function PricePage() {
   const [annualBilling, setAnnualBilling] = useState(false);
 
   return (
-    <div className="min-h-screen bg-black text-[#ededed] font-sans selection:bg-white/20 selection:text-white">
+    <div className="min-h-screen bg-black text-[#ededed] font-sans selection:bg-white/20 selection:text-white overflow-x-hidden">
       {/* ── NAVBAR ────────────────────────────────────────────── */}
       <Navbar />
 

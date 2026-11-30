@@ -58,6 +58,8 @@ import {
   CheckCheck,
   Network,
   Coins,
+  PanelLeft,
+  PanelLeftClose,
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -292,6 +294,7 @@ export default function ProfileDashboardPage() {
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [currentVersion, setCurrentVersion] = useState<number>(0);
   const [conflictState, setConflictState] = useState<{ remoteVersion: number } | null>(null);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   // GitHub background sync subscription
   useEffect(() => {
@@ -1029,18 +1032,43 @@ export default function ProfileDashboardPage() {
 
   return (
     <div className="flex h-screen w-full overflow-hidden bg-[#0c0c0e] text-[#f4f4f5] antialiased">
+      {/* Mobile Backdrop */}
+      {mobileNavOpen && (
+        <div
+          onClick={() => setMobileNavOpen(false)}
+          className="fixed inset-0 bg-black/60 backdrop-blur-xs z-35 md:hidden animate-in fade-in duration-200"
+          aria-hidden="true"
+        />
+      )}
+
       {/* ── LEFT SIDEBAR ──────────────────────────────────────────────────────── */}
-      <aside className="w-64 lg:w-72 shrink-0 border-r border-white/[0.08] bg-[#111114] flex flex-col justify-between p-3.5 select-none">
+      <aside
+        className={cn(
+          "w-64 lg:w-72 shrink-0 border-r border-white/[0.08] bg-[#111114] flex flex-col justify-between p-3.5 select-none transition-transform duration-200",
+          "fixed md:relative inset-y-0 left-0 z-40",
+          mobileNavOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
+        )}
+      >
         {/* Top Controls */}
         <div className="flex flex-col min-h-0 flex-1">
           {/* Back Navigation Button */}
-          <Link
-            href="/chat"
-            className="group flex items-center gap-2 text-xs font-medium text-neutral-400 hover:text-white transition-colors py-1.5 px-2.5 rounded-lg hover:bg-white/5 w-fit mb-2"
-          >
-            <ArrowLeft className="h-3.5 w-3.5 group-hover:-translate-x-0.5 transition-transform" />
-            <span>Back to Chat</span>
-          </Link>
+          <div className="flex items-center justify-between mb-2">
+            <Link
+              href="/chat"
+              className="group flex items-center gap-2 text-xs font-medium text-neutral-400 hover:text-white transition-colors py-1.5 px-2.5 rounded-lg hover:bg-white/5 w-fit"
+            >
+              <ArrowLeft className="h-3.5 w-3.5 group-hover:-translate-x-0.5 transition-transform" />
+              <span>Back to Chat</span>
+            </Link>
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(false)}
+              className="md:hidden size-7 flex items-center justify-center rounded-lg text-neutral-400 hover:text-white hover:bg-white/10"
+              aria-label="Close sidebar"
+            >
+              <PanelLeftClose className="size-4" />
+            </button>
+          </div>
 
           {/* Search Input */}
           <div className="relative mb-3">
@@ -1072,7 +1100,10 @@ export default function ProfileDashboardPage() {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setActiveTab(item.id)}
+                  onClick={() => {
+                    setActiveTab(item.id);
+                    setMobileNavOpen(false);
+                  }}
                   className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs transition-colors ${
                     isActive
                       ? "bg-[#242429] text-white font-medium shadow-xs"
@@ -1143,10 +1174,18 @@ export default function ProfileDashboardPage() {
       {/* ── RIGHT MAIN CONTENT ────────────────────────────────────────────────── */}
       <main className="flex-1 overflow-y-auto bg-[#0c0c0e] relative flex flex-col">
         {/* Top Header */}
-        <header className="px-8 pt-8 pb-4 shrink-0 border-b border-white/[0.04]">
+        <header className="px-4 sm:px-8 pt-6 sm:pt-8 pb-4 shrink-0 border-b border-white/[0.04]">
           <div className="max-w-4xl">
             <div className="flex items-center justify-between gap-4 mb-2">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setMobileNavOpen(true)}
+                  className="md:hidden size-7 flex items-center justify-center rounded-lg text-neutral-400 hover:text-white hover:bg-white/10 shrink-0"
+                  aria-label="Open settings menu"
+                >
+                  <PanelLeft className="size-4" />
+                </button>
                 <span className="relative flex h-2 w-2">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
@@ -1211,7 +1250,7 @@ export default function ProfileDashboardPage() {
         </header>
 
         {/* Content Body */}
-        <div className="flex-1 px-8 pb-32">
+        <div className="flex-1 px-4 sm:px-8 pb-32">
           <div className="max-w-4xl space-y-6">
 
             {conflictState && (

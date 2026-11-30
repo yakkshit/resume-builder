@@ -118,7 +118,7 @@ import { ModelProviderIcon } from "@/lib/model-provider-icon";
 import { Plug } from "lucide-react";
 import { getStoredProfile, loadProviderKeys } from "./profile-settings-dialog";
 import { SearchSourcesDrawer } from "./search-sources-drawer";
-import { detectJobDescription } from "@/lib/classifier/job-detection";
+import { detectJobDescription } from "@/lib/classifier/jd-detector";
 import type { WebSearchResult } from "@/lib/web-search";
 import { useAuth } from "@/lib/auth/auth-provider";
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "@/components/ui/resizable";
