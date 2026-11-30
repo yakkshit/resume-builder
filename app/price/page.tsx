@@ -314,14 +314,6 @@ export default function PricePage() {
                 </Button>
               </div>
             </div>
-                  className="w-full h-10 rounded-full border border-white/15 bg-white/[0.04] text-white hover:bg-white/10 text-xs font-medium"
-                >
-                  <a href="mailto:contact@cedzlabs.com?subject=CareerAgent%20Enterprise%20Inquiry">
-                    Contact Enterprise Sales
-                  </a>
-                </Button>
-              </div>
-            </div>
           </div>
         </section>
 

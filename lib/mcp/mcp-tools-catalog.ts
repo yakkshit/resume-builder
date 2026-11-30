@@ -504,7 +504,7 @@ export async function saveUserMemoryVaultContent(
 export async function executeMcpToolCall(
   name: string,
   args: any = {},
-  context: { userId?: string; req?: Request } = {}
+  context: { userId?: string; req?: Request; isAuthenticated?: boolean; isPublic?: boolean } = {}
 ): Promise<{ content: Array<{ type: "text"; text: string }>; isError?: boolean }> {
   const userId = context.userId || "default-user";
 
