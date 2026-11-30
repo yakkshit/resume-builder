@@ -330,38 +330,38 @@ export function WalletAndPlansTab() {
             </Button>
           </div>
 
-          {/* Pro Engineer (Beta Preview) */}
+          {/* Pro Builder (Most Popular) */}
           <div className="p-5 rounded-2xl border border-indigo-500/30 bg-gradient-to-b from-indigo-950/20 to-[#16161a] space-y-4 shadow-xl relative flex flex-col justify-between">
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-indigo-400">Recommended</span>
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-indigo-400">Most Popular</span>
                 <Badge className="bg-indigo-600 text-white text-[10px]">
                   Coming Soon
                 </Badge>
               </div>
-              <div className="text-xl font-bold text-white">Pro Engineer</div>
+              <div className="text-xl font-bold text-white">Pro Builder</div>
               <div className="text-2xl font-black text-white font-mono">
-                $12 <span className="text-xs font-normal text-neutral-400">/ month</span>
+                $19 <span className="text-xs font-normal text-neutral-400">/ month</span>
               </div>
               <p className="text-xs text-neutral-300 leading-relaxed">
-                Elevated daily rate limits, automated cloud synchronization, and dedicated multi-agent harnesses.
+                Unlimited AI requests, priority reasoning models, automated GitHub cloud sync, and autonomous job scrapers.
               </p>
               <div className="space-y-2 pt-3 border-t border-white/[0.06] text-xs text-neutral-200">
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="size-3.5 text-indigo-400 shrink-0" />
-                  <span>500 MCP requests / day</span>
+                  <span>Unlimited AI &amp; priority speed</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="size-3.5 text-indigo-400 shrink-0" />
-                  <span>Priority Gemini 4 Argon reasoning</span>
+                  <span>Priority Claude 3.5 &amp; Gemini 2.5 thinking</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="size-3.5 text-indigo-400 shrink-0" />
-                  <span>Automated GitHub sync &amp; versioning</span>
+                  <span>Autonomous Playwright job scrapers</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="size-3.5 text-indigo-400 shrink-0" />
-                  <span>Custom agent harness builder</span>
+                  <span>Unlimited LaTeX &amp; Vector PDF renders</span>
                 </div>
               </div>
             </div>
@@ -379,30 +379,34 @@ export function WalletAndPlansTab() {
             </Button>
           </div>
 
-          {/* Team & Studio (Beta Preview) */}
+          {/* Power Agent */}
           <div className="p-5 rounded-2xl border border-white/10 bg-[#16161a] space-y-4 shadow-lg relative flex flex-col justify-between">
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-purple-400">Organizations</span>
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-purple-400">High Concurrency</span>
                 <Badge variant="outline" className="text-[10px] bg-purple-500/10 text-purple-300 border-purple-500/25">
                   In Design
                 </Badge>
               </div>
-              <div className="text-xl font-bold text-white">Team &amp; Studio</div>
+              <div className="text-xl font-bold text-white">Power Agent</div>
               <div className="text-2xl font-black text-white font-mono">
                 $49 <span className="text-xs font-normal text-neutral-400">/ month</span>
               </div>
               <p className="text-xs text-neutral-400 leading-relaxed">
-                For career coaches, engineering teams, and recruiting studios managing multiple candidate dossiers.
+                For recruiters, career agencies, and autonomous multi-agent pipelines with dedicated MCP subdomains.
               </p>
               <div className="space-y-2 pt-3 border-t border-white/[0.06] text-xs text-neutral-300">
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="size-3.5 text-purple-400 shrink-0" />
-                  <span>Shared Team Memory Vaults</span>
+                  <span>10,000 requests / month allocation</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="size-3.5 text-purple-400 shrink-0" />
-                  <span>Dedicated custom domain MCP</span>
+                  <span>Dedicated OAuth 2.0 MCP subdomain</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="size-3.5 text-purple-400 shrink-0" />
+                  <span>Automated batch application packages</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="size-3.5 text-purple-400 shrink-0" />

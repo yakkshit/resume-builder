@@ -141,13 +141,13 @@ export default function PricePage() {
         {/* ── 2. PRICING CARDS ─────────────────────────────────── */}
         <section className="relative px-4 max-w-6xl mx-auto pb-24">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
-            {/* Card 1: Community Free */}
+            {/* Card 1: Free Forever */}
             <div className="relative rounded-2xl border border-white/10 bg-zinc-950/60 p-7 flex flex-col justify-between hover:border-white/20 transition-all">
               <div>
                 <div className="flex items-center justify-between">
-                  <h3 className="text-base font-semibold text-white">Community</h3>
+                  <h3 className="text-base font-semibold text-white">Free Forever</h3>
                   <Badge variant="outline" className="text-[10px] font-mono text-zinc-400 border-white/10">
-                    Free Forever
+                    Free Starter
                   </Badge>
                 </div>
                 <p className="mt-2 text-xs text-zinc-400">
@@ -193,7 +193,7 @@ export default function PricePage() {
               </div>
             </div>
 
-            {/* Card 2: Pro Career OS (Featured) */}
+            {/* Card 2: Pro Builder (Featured) */}
             <div className="relative rounded-2xl border-2 border-[#aff33e]/50 bg-gradient-to-b from-[#aff33e]/[0.04] via-zinc-950 to-zinc-950 p-7 flex flex-col justify-between shadow-[0_0_40px_rgba(175,243,62,0.08)]">
               <div className="absolute -top-3 left-1/2 -translate-x-1/2">
                 <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-[10px] font-mono font-medium text-black bg-[#aff33e]">
@@ -204,7 +204,7 @@ export default function PricePage() {
 
               <div>
                 <div className="flex items-center justify-between">
-                  <h3 className="text-base font-semibold text-white">Pro Career OS</h3>
+                  <h3 className="text-base font-semibold text-white">Pro Builder</h3>
                   <Badge variant="outline" className="text-[10px] font-mono text-[#aff33e] border-[#aff33e]/30 bg-[#aff33e]/5">
                     Full Autonomous Power
                   </Badge>
@@ -263,44 +263,44 @@ export default function PricePage() {
               </div>
             </div>
 
-            {/* Card 3: Enterprise */}
+            {/* Card 3: Power Agent */}
             <div className="relative rounded-2xl border border-white/10 bg-zinc-950/60 p-7 flex flex-col justify-between hover:border-white/20 transition-all">
               <div>
                 <div className="flex items-center justify-between">
-                  <h3 className="text-base font-semibold text-white">Enterprise &amp; Teams</h3>
+                  <h3 className="text-base font-semibold text-white">Power Agent</h3>
                   <Badge variant="outline" className="text-[10px] font-mono text-zinc-400 border-white/10">
-                    Volume &amp; VPC
+                    High Concurrency
                   </Badge>
                 </div>
                 <p className="mt-2 text-xs text-zinc-400">
-                  For universities, tech bootcamps, and career centers managing hundreds of job placements.
+                  For recruiters, agencies, and autonomous multi-agent pipelines managing high volume.
                 </p>
 
                 <div className="mt-6 flex items-baseline gap-1">
-                  <span className="text-4xl font-extrabold text-white tracking-tight">Custom</span>
-                  <span className="text-xs text-zinc-500 font-mono">/ team seat</span>
+                  <span className="text-4xl font-extrabold text-white tracking-tight">$49</span>
+                  <span className="text-xs text-zinc-500 font-mono">/ month</span>
                 </div>
 
                 <div className="mt-8 space-y-3 border-t border-white/5 pt-6 text-xs text-zinc-300">
                   <div className="flex items-center gap-2.5">
                     <Check className="size-4 text-[#aff33e] shrink-0" />
-                    <span>Private VPC or on-prem deployment</span>
+                    <span><strong>10,000 requests/month</strong> allocation</span>
                   </div>
                   <div className="flex items-center gap-2.5">
                     <Check className="size-4 text-[#aff33e] shrink-0" />
-                    <span>Institutional ATS benchmarks &amp; audit reports</span>
+                    <span>Dedicated OAuth 2.0 MCP subdomain</span>
                   </div>
                   <div className="flex items-center gap-2.5">
                     <Check className="size-4 text-[#aff33e] shrink-0" />
-                    <span>Bulk student/team seats &amp; admin dashboard</span>
+                    <span>Automated batch application packages</span>
                   </div>
                   <div className="flex items-center gap-2.5">
                     <Check className="size-4 text-[#aff33e] shrink-0" />
-                    <span>Custom LLM fine-tuning on company rubric</span>
+                    <span>VIP routing on resume.cedzlabs.com</span>
                   </div>
                   <div className="flex items-center gap-2.5">
                     <Check className="size-4 text-[#aff33e] shrink-0" />
-                    <span>99.9% Uptime SLA &amp; dedicated engineer</span>
+                    <span>99.9% Uptime SLA &amp; dedicated support</span>
                   </div>
                 </div>
               </div>
@@ -308,6 +308,12 @@ export default function PricePage() {
               <div className="mt-8 pt-4">
                 <Button
                   asChild
+                  className="w-full h-10 rounded-full border border-white/15 bg-white/[0.04] text-white hover:bg-white/10 text-xs font-medium"
+                >
+                  <Link href="/chat">Get Power Agent</Link>
+                </Button>
+              </div>
+            </div>
                   className="w-full h-10 rounded-full border border-white/15 bg-white/[0.04] text-white hover:bg-white/10 text-xs font-medium"
                 >
                   <a href="mailto:contact@cedzlabs.com?subject=CareerAgent%20Enterprise%20Inquiry">
