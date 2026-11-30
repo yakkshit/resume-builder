@@ -791,7 +791,7 @@ export default function HomePage() {
                 <li><Link href="/chat" className="hover:text-white transition-colors">AI Studio</Link></li>
                 <li><Link href="/profile?tab=mcp" className="hover:text-white transition-colors">Dynamic MCP Server</Link></li>
                 <li><Link href="/price" className="hover:text-white transition-colors">Pricing Plans</Link></li>
-                <li><Link href="/labs" className="hover:text-white transition-colors flex items-center gap-1.5"><span>CedzLabs Labs</span><span className="text-[9px] font-mono text-[#aff33e] bg-[#aff33e]/10 border border-[#aff33e]/20 px-1 rounded">Open Source</span></Link></li>
+                <li><a href="https://cedzlabs.com/labs" target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors flex items-center gap-1.5"><span>CedzLabs Labs</span><span className="text-[9px] font-mono text-[#aff33e] bg-[#aff33e]/10 border border-[#aff33e]/20 px-1 rounded">Open Source</span></a></li>
                 <li><a href="#features" className="hover:text-white transition-colors">Vector ATS Resumes</a></li>
                 <li><a href="#testimonials" className="hover:text-white transition-colors">Customer Testimonials</a></li>
               </ul>

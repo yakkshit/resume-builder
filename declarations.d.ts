@@ -25,3 +25,22 @@ declare module "@browsermt/bergamot-translator/translator.js" {
     delete(): Promise<void>;
   }
 }
+
+declare module "onnxruntime-node" {
+  export class InferenceSession {
+    static create(path: string, options?: any): Promise<InferenceSession>;
+    run(feeds: Record<string, any>, options?: any): Promise<Record<string, any>>;
+  }
+  export class Tensor {
+    constructor(type: string, data: any, dims?: number[]);
+    data: any;
+  }
+  const ort: any;
+  export default ort;
+}
+
+declare module "@xenova/transformers" {
+  export const env: any;
+  export const AutoTokenizer: any;
+  export const pipeline: any;
+}

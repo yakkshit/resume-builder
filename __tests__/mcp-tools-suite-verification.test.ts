@@ -270,6 +270,7 @@ describe("MCP Tools Catalog - Resilient Parameter Handling & Unified Authenticat
         draft_outreach_email: { recipientName: "Recruiter", company: "Meta" },
         generate_interview_questions: { roleTitle: "Autonomous Navigation Engineer" },
         translate_career_document: { text: "Experienced Software Engineer", targetLanguage: "de" },
+        calculate_resume_match_score: { jobDescription: "Software Engineer", resumeText: "Senior Engineer" },
         get_mcp_quota_status: {},
       };
 

@@ -606,6 +606,19 @@ export const ALL_MCP_TOOLS: MCPToolDefinition[] = [
     },
   },
   {
+    name: "calculate_resume_match_score",
+    category: "coaching",
+    description: "Calculates a match score (0.0 to 1.0) between a job description and a resume using the local free AI classifier. Use this when the user asks to check their resume fit, match percentage, or ATS compatibility for a specific role.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        jobDescription: { type: "string", description: "The full text of the job description." },
+        resumeText: { type: "string", description: "The full text of the user's resume." },
+      },
+      required: ["jobDescription", "resumeText"],
+    },
+  },
+  {
     name: "translate_career_document",
     category: "coaching",
     description: "Translate resume sections, cover letter, or career notes into another language (e.g. German, French, Spanish, Japanese).",

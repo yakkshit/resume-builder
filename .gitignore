@@ -91,3 +91,9 @@ test-render.tsx
 # generated application documents / outputs
 applications/
 applications/*
+
+# local models & large archives (>100MB)
+*.zip
+*.onnx.data
+/public/models/*
+!/public/models/.gitkeep

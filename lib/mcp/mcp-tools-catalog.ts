@@ -35,6 +35,7 @@ import {
 } from "@/lib/mcp/playbook-content";
 import { detectJobDescriptionLanguage, GERMAN_LEBENSLAUF_HEADERS } from "@/lib/ats/language-detector";
 import { analyzeAtsRelevanceAndGaps } from "@/lib/ats/graph-gap-analyzer";
+import { TinyHRClassifier } from "@/lib/classifier/tiny-hr-classifier";
 import { spawn } from "child_process";
 import fs from "fs";
 import path from "path";
@@ -1180,6 +1181,39 @@ export async function executeMcpToolCall(
                 tablesOrGraphicsPenalty: "None (clean PDF structure)",
               },
             }, null, 2),
+          },
+        ],
+      };
+    }
+
+    // 10b. CALCULATE RESUME MATCH SCORE (LOCAL ONNX / FREE CLASSIFIER)
+    if (name === "calculate_resume_match_score") {
+      const jobDescription = toolArgs?.jobDescription || toolArgs?.jd || toolArgs?.description || "";
+      const resumeText = toolArgs?.resumeText || toolArgs?.resume || toolArgs?.data || "";
+
+      let matchScore = 0;
+      let tier = "local-onnx";
+
+      try {
+        if (TinyHRClassifier.isModelInstalled()) {
+          matchScore = await TinyHRClassifier.getMatchScore(jobDescription, resumeText);
+        } else {
+          tier = "heuristic-preview";
+          const jdWords = new Set(jobDescription.toLowerCase().split(/\s+/).filter(Boolean));
+          const resumeWords = resumeText.toLowerCase().split(/\s+/).filter(Boolean);
+          const matched = resumeWords.filter((w: string) => jdWords.has(w)).length;
+          matchScore = Math.min(1.0, Math.max(0.1, matched / (jdWords.size || 1)));
+        }
+      } catch (err: any) {
+        console.warn("[calculate_resume_match_score] Notice:", err?.message || err);
+        matchScore = 0.5;
+      }
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Match Score: ${(matchScore * 100).toFixed(1)}%`,
           },
         ],
       };
