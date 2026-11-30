@@ -86,7 +86,7 @@ import {
 } from "@/components/chat/profile-settings-dialog";
 import { saveToFirebaseVault } from "@/lib/firebase/vault-storage";
 import { syncUserProfileToFirebase } from "@/lib/firebase/profile-sync";
-import { syncCareerDatabaseToGitHub, downloadSecurityTokenFile } from "@/lib/github/github-database-sync";
+import { syncCareerDatabaseToGitHub, downloadSecurityTokenFile, SyncStatus, subscribeSyncStatus, getSyncStatus } from "@/lib/github/github-database-sync";
 import { AVAILABLE_MODELS, useChatSettings } from "@/components/chat/chat-store";
 import { TRANSLATION_LANGUAGES } from "@/lib/translation";
 import { parseAndIngestFileToMemoryVault } from "@/lib/memory-vault";
@@ -282,12 +282,20 @@ export default function ProfileDashboardPage() {
   const [copiedPassphrase, setCopiedPassphrase] = useState<boolean>(false);
   const [testingGithub, setTestingGithub] = useState<boolean>(false);
   const [githubStatus, setGithubStatus] = useState<"idle" | "success" | "error">("idle");
+  const [bgSyncStatus, setBgSyncStatus] = useState<SyncStatus>(() => getSyncStatus().status);
   const [providerFilter, setProviderFilter] = useState<"all" | "configured" | "cloud" | "local">("all");
   const [showZeroKnowledgeDetails, setShowZeroKnowledgeDetails] = useState<boolean>(false);
 
   // Save tracking
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
+
+  // GitHub background sync subscription
+  useEffect(() => {
+    return subscribeSyncStatus((status) => {
+      setBgSyncStatus(status);
+    });
+  }, []);
 
   // Initial load
   useEffect(() => {
@@ -3488,7 +3496,38 @@ export default function ProfileDashboardPage() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between">
-                          <Label className="text-xs text-neutral-300">GitHub Repository</Label>
+                          <div className="flex items-center gap-2">
+                            <Label className="text-xs text-neutral-300">GitHub Repository</Label>
+                            {/* Non-intrusive UI Sync Status Indicator */}
+                            {bgSyncStatus === SyncStatus.SYNCING ? (
+                              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-500/10 text-amber-300 border border-amber-500/30">
+                                <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" />
+                                Syncing...
+                              </span>
+                            ) : bgSyncStatus === SyncStatus.SUCCESS ? (
+                              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">
+                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                                Synced
+                              </span>
+                            ) : bgSyncStatus === SyncStatus.FAILED ? (
+                              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-medium bg-rose-500/10 text-rose-300 border border-rose-500/30">
+                                <span className="h-1.5 w-1.5 rounded-full bg-rose-400" />
+                                Failed
+                                <button
+                                  type="button"
+                                  onClick={testGithubSync}
+                                  className="ml-1 underline hover:text-white transition-colors"
+                                >
+                                  Retry
+                                </button>
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-medium bg-neutral-500/10 text-neutral-400 border border-neutral-700/50">
+                                <span className="h-1.5 w-1.5 rounded-full bg-neutral-400" />
+                                Idle
+                              </span>
+                            )}
+                          </div>
                           <span className="text-[10px] text-neutral-500 font-mono">Private Repo</span>
                         </div>
                         <Input
