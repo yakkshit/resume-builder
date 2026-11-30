@@ -4,6 +4,8 @@ import { GoogleGenAI } from "@google/genai"
 import { createUIMessageStream, createUIMessageStreamResponse, generateId } from 'ai'
 import mime from "mime"
 import { NextResponse, type NextRequest } from "next/server"
+
+export const runtime = 'nodejs';
 import { DEFAULT_CHAT_MODEL, getDefaultModel, PROVIDER_CONFIG, resolveProvider } from "@/lib/chat-models"
 import { performWebSearch, type WebSearchResponse } from "@/lib/web-search"
 import { resilientScrape, type ScraperExecutionPlan } from "@/lib/scrapers/resilient-scraper"

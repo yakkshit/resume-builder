@@ -12,10 +12,11 @@
     "onnxruntime-node": "1.18.0"
   },
   "scripts": {
-    "dev": "NODE_OPTIONS=--max-old-space-size=8192 next dev --webpack",
-    "dev:turbopack": "NODE_OPTIONS=--max-old-space-size=8192 next dev",
+    "dev": "NODE_OPTIONS=--max-old-space-size=8192 next dev --turbopack",
+    "dev:turbopack": "NODE_OPTIONS=--max-old-space-size=8192 next dev --turbopack",
     "dev:webpack": "NODE_OPTIONS=--max-old-space-size=8192 next dev --webpack",
     "build": "next build --webpack",
+    "build:turbopack": "next build --turbopack",
     "start": "next start",
     "lint": "eslint . --max-warnings=999",
     "generate-pdf": "tsx scripts/generate-pdf.ts",
