@@ -39,7 +39,6 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { Navbar } from "@/components/landing/navbar";
-import { V2MigrationBar } from "@/components/v2-migration-bar";
 import { GridPattern } from "@/components/ui/grid-pattern";
 import { BentoGrid, BentoCard } from "@/components/ui/bento-grid";
 import { McpBentoCard } from "@/components/landing/mcp-bento-card";
@@ -122,9 +121,6 @@ const FAQS = [
 export default function HomePage() {
   return (
     <div className="relative min-h-screen w-full bg-black text-[#ededed] selection:bg-white/20 selection:text-white font-sans overflow-x-hidden scroll-smooth">
-      {/* ── TOP CACHE MIGRATION ANNOUNCEMENT ─────────────────────────────────── */}
-      <V2MigrationBar />
-
       {/* ── 1. NAVIGATION BAR ─────────────────────────────────────────────────── */}
       <Navbar />
 
