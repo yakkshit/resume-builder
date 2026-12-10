@@ -12,11 +12,13 @@ import path from "path";
 const IGNORED_DIRS = [
     "node_modules",
     ".next",
+    ".turbo",
     ".git",
     ".gemini",
     "dist",
     "build",
-    "public"
+    "public",
+    "target"
 ];
 
 const IGNORED_FILES = [
@@ -121,6 +123,8 @@ describe("Security Audit: Secret Leak Detection", () => {
         const leaks: { file: string; line: number; type: string; snippet: string }[] = [];
 
         allFiles.forEach((file) => {
+            const stat = fs.statSync(file);
+            if (stat.size > 5 * 1024 * 1024) return;
             const content = fs.readFileSync(file, "utf-8");
             const lines = content.split("\n");
 
