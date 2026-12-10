@@ -24,6 +24,8 @@ const IGNORED_FILES = [
     ".env.local",
     ".env.production",
     ".env.development",
+    "bun.lock",
+    "bun.lockb",
     "pnpm-lock.yaml",
     "package-lock.json",
     "security-audit.test.ts", // Ignore itself

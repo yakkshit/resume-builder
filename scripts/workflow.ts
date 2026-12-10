@@ -17,9 +17,9 @@ function getPackageManager(): 'npm' | 'yarn' | 'pnpm' | 'bun' {
         if (userAgent.startsWith('npm')) return 'npm';
     }
     // Fallback checks
+    if (fs.existsSync('bun.lock') || fs.existsSync('bun.lockb')) return 'bun';
     if (fs.existsSync('yarn.lock')) return 'yarn';
     if (fs.existsSync('pnpm-lock.yaml')) return 'pnpm';
-    if (fs.existsSync('bun.lockb')) return 'bun';
     return 'npm';
 }
 

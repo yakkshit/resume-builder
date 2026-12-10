@@ -2,7 +2,7 @@
   "name": "my-v0-project",
   "version": "2.13.7",
   "private": true,
-  "packageManager": "pnpm@10.5.2",
+  "packageManager": "bun@1.4.2",
   "overrides": {
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
@@ -24,14 +24,14 @@
     "test:watch": "vitest",
     "validate:links": "tsx scripts/validate-external-links.ts",
     "test-packages": "vitest run __tests__/dependency-check.test.ts",
-    "stage": "pnpm run build && pnpm run test",
+    "stage": "bun run build && bun run test",
     "prod": "tsx scripts/workflow.ts",
     "db:migrate": "tsx scripts/migrate.ts",
     "db:reset": "tsx scripts/migrate.ts --reset",
     "migrate:vault-encrypt": "tsx scripts/migrate-encrypt-vault-keys.ts",
     "migrate:vault-encrypt:execute": "tsx scripts/migrate-encrypt-vault-keys.ts --execute",
-    "init": "git pull origin main && pnpm install",
-    "postinstall": "npx playwright install chromium"
+    "init": "git pull origin main && bun install",
+    "postinstall": "bunx playwright install chromium"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^3.0.58",
@@ -148,5 +148,6 @@
     "tailwindcss": "^3.4.17",
     "typescript": "^5.7.2",
     "vitest": "^2.1.0"
-  }
+  },
+  "workspaces": ["."]
 }

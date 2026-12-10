@@ -4,30 +4,30 @@ import path from "path";
 
 /**
  * LOCKFILE SYNCHRONIZATION TEST
- * 
- * Verifies that pnpm-lock.yaml is always synchronized with package.json to prevent
- * ERR_PNPM_OUTDATED_LOCKFILE errors during Vercel CI/CD frozen-lockfile builds.
+ *
+ * Verifies that bun.lock is always synchronized with package.json to prevent
+ * frozen-lockfile errors during Vercel CI/CD builds.
  */
 describe("Lockfile & Vercel Build Synchronization", () => {
   const rootDir = process.cwd();
   const pkgPath = path.join(rootDir, "package.json");
-  const lockPath = path.join(rootDir, "pnpm-lock.yaml");
+  const lockPath = path.join(rootDir, "bun.lock");
 
-  it("should have both package.json and pnpm-lock.yaml present", () => {
+  it("should have both package.json and bun.lock present", () => {
     expect(fs.existsSync(pkgPath), "package.json must exist").toBe(true);
-    expect(fs.existsSync(lockPath), "pnpm-lock.yaml must exist").toBe(true);
+    expect(fs.existsSync(lockPath), "bun.lock must exist").toBe(true);
 
     const lockStats = fs.statSync(lockPath);
     expect(lockStats.size).toBeGreaterThan(1000);
   });
 
-  it("should define a valid packageManager in package.json for Vercel", () => {
+  it("should define a valid Bun packageManager in package.json for Vercel", () => {
     const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf-8"));
     expect(pkg.packageManager).toBeDefined();
-    expect(pkg.packageManager).toMatch(/^pnpm@\d+\.\d+\.\d+/);
+    expect(pkg.packageManager).toMatch(/^bun@\d+\.\d+\.\d+/);
   });
 
-  it("should contain all dependencies from package.json inside pnpm-lock.yaml", () => {
+  it("should contain all dependencies from package.json inside bun.lock", () => {
     const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf-8"));
     const lockContent = fs.readFileSync(lockPath, "utf-8");
 
@@ -39,9 +39,9 @@ describe("Lockfile & Vercel Build Synchronization", () => {
     };
 
     for (const [depName] of Object.entries(allDeps)) {
-      // In pnpm-lock.yaml v9, dependencies are keyed in importers / snapshots / packages
-      const depRegex = new RegExp(`['"]?${depName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}['"]?:`, "m");
-      const isPresent = depRegex.test(lockContent) || lockContent.includes(`/${depName}@`) || lockContent.includes(`${depName}:`);
+      const escaped = depName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const depRegex = new RegExp(`"${escaped}"\\s*:`, "m");
+      const isPresent = depRegex.test(lockContent) || lockContent.includes(`"${depName}"`);
 
       if (!isPresent) {
         missingDependencies.push(depName);
@@ -50,19 +50,18 @@ describe("Lockfile & Vercel Build Synchronization", () => {
 
     if (missingDependencies.length > 0) {
       throw new Error(
-        `pnpm-lock.yaml is outdated! Missing specifiers for: ${missingDependencies.join(", ")}.\n` +
-        `Fix this before pushing by running:\n  pnpm install --lockfile-only`
+        `bun.lock is outdated! Missing specifiers for: ${missingDependencies.join(", ")}.\n` +
+        `Fix this before pushing by running:\n  bun install`
       );
     }
 
     expect(missingDependencies).toHaveLength(0);
   });
 
-  it("should specifically contain critical dependencies in pnpm-lock.yaml", () => {
+  it("should specifically contain critical dependencies in bun.lock", () => {
     const lockContent = fs.readFileSync(lockPath, "utf-8");
     expect(lockContent).toContain("framer-motion");
     expect(lockContent).toContain("lucide-react");
     expect(lockContent).toContain("postgres");
   });
 });
-
