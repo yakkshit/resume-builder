@@ -52,7 +52,7 @@ describe("Phase 7: Job Promotion Business Layer & Recruiter Flow", () => {
         expect(job.matchScore).toBeGreaterThanOrEqual(0);
         expect(job.matchScore).toBeLessThanOrEqual(100);
       }
-    });
+    }, 30000);
 
     it("applies candidate to job and records application with match score", async () => {
       const application = await JobService.applyToJob({

@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import fs from "fs";
 import path from "path";
 import { BrowserDistilledSwarm, PRIVACY_GUARANTEE_TEXT } from "@/lib/browser-ai/distilled-swarm";
-import { runBrowserSwarmAgent } from "@/lib/browser-ai/browser-llm";
+import { runBrowserSwarmAgent, BROWSER_HF_MODELS, downloadHuggingFaceModel } from "@/lib/browser-ai/browser-llm";
 import { AVAILABLE_MODELS, resolveProvider } from "@/lib/chat-models";
 
 describe("Browser-Based Distilled Swarm & Chat UX Fixes", () => {
@@ -89,11 +89,15 @@ describe("Browser-Based Distilled Swarm & Chat UX Fixes", () => {
       expect(resolveProvider("browser-distilled-swarm")).toBe("browser-local");
     });
 
-    it("includes Rust/WASM crate source for career-swarm", () => {
+    it("includes Rust/WASM crate source and HuggingFace browser download UI", () => {
       const cargoPath = path.join(process.cwd(), "rust-wasm/career-swarm/Cargo.toml");
       const libPath = path.join(process.cwd(), "rust-wasm/career-swarm/src/lib.rs");
+      const panelPath = path.join(process.cwd(), "components/chat/components/browser-swarm-panel.tsx");
       expect(fs.existsSync(cargoPath)).toBe(true);
       expect(fs.existsSync(libPath)).toBe(true);
+      expect(fs.existsSync(panelPath)).toBe(true);
+      expect(BROWSER_HF_MODELS.length).toBeGreaterThanOrEqual(2);
+      expect(typeof downloadHuggingFaceModel).toBe("function");
     });
   });
 

@@ -89,8 +89,9 @@ import {
     CapabilityLegendDialog,
 } from "@/components/ai-elements/model-selector";
 import { type ModelCapabilityKey, hasModelCapability } from "@/lib/model-capabilities";
-import { runBrowserSwarmAgent } from "@/lib/browser-ai/browser-llm";
+import { runBrowserSwarmAgent, BROWSER_HF_MODELS, type LocalLlmBackend } from "@/lib/browser-ai/browser-llm";
 import { BrowserDistilledSwarm, PRIVACY_GUARANTEE_TEXT } from "@/lib/browser-ai/distilled-swarm";
+import { BrowserSwarmPanel } from "./components/browser-swarm-panel";
 import {
     ToolSelector,
     ToolSelectorTrigger,
@@ -2100,6 +2101,22 @@ export default function AICareerAssistantChat() {
     const [fallbackNotice, setFallbackNotice] = useState<string | null>(null);
     const [localGenerating, setLocalGenerating] = useState(false);
     const [swarmPhase, setSwarmPhase] = useState<string>("");
+    const [localBackend, setLocalBackend] = useState<LocalLlmBackend>(() => {
+        if (typeof window !== "undefined") {
+            const saved = tryLocalStorageGet("careeragent_local_llm_backend");
+            if (saved === "auto" || saved === "ollama" || saved === "huggingface" || saved === "swarm-instant") {
+                return saved;
+            }
+        }
+        return "auto";
+    });
+    const [selectedHfModel, setSelectedHfModel] = useState<string>(() => {
+        if (typeof window !== "undefined") {
+            const saved = tryLocalStorageGet("careeragent_local_hf_model");
+            if (saved) return saved;
+        }
+        return BROWSER_HF_MODELS[0].id;
+    });
     const [isMobileViewport, setIsMobileViewport] = useState(false);
 
     useEffect(() => {
@@ -2939,7 +2956,8 @@ export default function AICareerAssistantChat() {
                 prompt: text,
                 resumeData,
                 memoryContext: memoryText,
-                backend: "auto",
+                backend: localBackend,
+                hfModel: selectedHfModel,
                 onPhase: (p) => setSwarmPhase(p),
                 onToken: (partial) => {
                     setMessages((prev: any[]) =>
@@ -2961,7 +2979,7 @@ export default function AICareerAssistantChat() {
             setLocalGenerating(false);
             setSwarmPhase("");
         }
-    }, [setMessages, showToast]);
+    }, [setMessages, showToast, localBackend, selectedHfModel]);
 
     const handleSend = useCallback(async () => {
         const trimmed = input.trim();
@@ -3681,6 +3699,34 @@ export default function AICareerAssistantChat() {
                                         onClearTools={handleClearTools}
                                         onOpenProfileSettings={navigateToProfile}
                                     />
+                                    {settings.model === "browser-distilled-swarm" && (
+                                        <div className="mt-4">
+                                            <BrowserSwarmPanel
+                                                backend={localBackend}
+                                                onBackendChange={(next) => {
+                                                    setLocalBackend(next);
+                                                    tryLocalStorageSet("careeragent_local_llm_backend", next);
+                                                }}
+                                                hfModelId={selectedHfModel}
+                                                onHfModelChange={(next) => {
+                                                    setSelectedHfModel(next);
+                                                    tryLocalStorageSet("careeragent_local_hf_model", next);
+                                                }}
+                                                swarmPhase={swarmPhase}
+                                                onTrainSwarm={() => {
+                                                    const swarm = BrowserDistilledSwarm.loadFromBrowser();
+                                                    const trained = swarm.trainOnUserData(
+                                                        loadFullResumeFromStorage(),
+                                                        buildMemoryContextText([])
+                                                    );
+                                                    showToast(
+                                                        "success",
+                                                        `Swarm distilled ${trained.samplesCount} local features from your Memory Vault.`
+                                                    );
+                                                }}
+                                            />
+                                        </div>
+                                    )}
                                 </motion.div>
 
                                 {/* Centered prompt suggestions underneath composer (matching Image 1) */}
@@ -3768,29 +3814,30 @@ export default function AICareerAssistantChat() {
                                     </AnimatePresence>
 
                                     {settings.model === "browser-distilled-swarm" && (
-                                        <div className="mx-auto max-w-2xl rounded-xl border border-emerald-500/30 bg-emerald-950/20 px-3.5 py-2.5 text-xs text-emerald-200 flex flex-wrap items-center justify-between gap-2">
-                                            <div className="flex items-center gap-2 min-w-0">
-                                                <ShieldCheck className="size-4 text-emerald-400 shrink-0" />
-                                                <span className="truncate">{swarmPhase || PRIVACY_GUARANTEE_TEXT}</span>
-                                            </div>
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    const swarm = BrowserDistilledSwarm.loadFromBrowser();
-                                                    const trained = swarm.trainOnUserData(
-                                                        loadFullResumeFromStorage(),
-                                                        buildMemoryContextText([])
-                                                    );
-                                                    showToast(
-                                                        "success",
-                                                        `Swarm distilled ${trained.samplesCount} local features from your Memory Vault.`
-                                                    );
-                                                }}
-                                                className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/30 text-emerald-200 font-medium text-[11px] shrink-0 transition-colors"
-                                            >
-                                                Train Swarm on My Vault
-                                            </button>
-                                        </div>
+                                        <BrowserSwarmPanel
+                                            backend={localBackend}
+                                            onBackendChange={(next) => {
+                                                setLocalBackend(next);
+                                                tryLocalStorageSet("careeragent_local_llm_backend", next);
+                                            }}
+                                            hfModelId={selectedHfModel}
+                                            onHfModelChange={(next) => {
+                                                setSelectedHfModel(next);
+                                                tryLocalStorageSet("careeragent_local_hf_model", next);
+                                            }}
+                                            swarmPhase={swarmPhase}
+                                            onTrainSwarm={() => {
+                                                const swarm = BrowserDistilledSwarm.loadFromBrowser();
+                                                const trained = swarm.trainOnUserData(
+                                                    loadFullResumeFromStorage(),
+                                                    buildMemoryContextText([])
+                                                );
+                                                showToast(
+                                                    "success",
+                                                    `Swarm distilled ${trained.samplesCount} local features from your Memory Vault.`
+                                                );
+                                            }}
+                                        />
                                     )}
 
                                     {/* Invisible Bottom Anchor Ref */}

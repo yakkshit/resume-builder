@@ -13,6 +13,46 @@ import {
 
 export type LocalLlmBackend = "auto" | "ollama" | "huggingface" | "swarm-instant";
 
+export interface BrowserHfModelOption {
+  id: string;
+  label: string;
+  task: "text-generation" | "text2text-generation";
+  sizeLabel: string;
+  description: string;
+}
+
+export const BROWSER_HF_MODELS: BrowserHfModelOption[] = [
+  {
+    id: "Xenova/Qwen1.5-0.5B-Chat",
+    label: "Qwen 1.5 0.5B Chat (Fastest)",
+    task: "text-generation",
+    sizeLabel: "~350 MB",
+    description: "Fastest in-browser chat & resume/cover-letter generation via WebAssembly.",
+  },
+  {
+    id: "Xenova/TinyLlama-1.1B-Chat-v1.0",
+    label: "TinyLlama 1.1B Chat",
+    task: "text-generation",
+    sizeLabel: "~650 MB",
+    description: "Balanced reasoning and structured career writing locally in browser.",
+  },
+  {
+    id: "Xenova/LaMini-Flan-T5-783M",
+    label: "LaMini Flan-T5 783M",
+    task: "text2text-generation",
+    sizeLabel: "~500 MB",
+    description: "Instruction-tuned seq2seq model for concise ATS & cover-letter tasks.",
+  },
+];
+
+export interface HfDownloadProgress {
+  status: string;
+  file?: string;
+  progress?: number; // 0 to 100
+  loaded?: number;
+  total?: number;
+}
+
 export interface BrowserLlmOptions {
   prompt: string;
   resumeData?: any;
@@ -32,6 +72,62 @@ export interface BrowserLlmResponse {
 }
 
 let cachedHfPipeline: any = null;
+let cachedHfModelId: string | null = null;
+
+export function getLoadedHfModelId(): string | null {
+  return cachedHfModelId;
+}
+
+/**
+ * Downloads and caches a HuggingFace ONNX/WASM model directly into browser CacheStorage.
+ */
+export async function downloadHuggingFaceModel(
+  hfModelId: string = BROWSER_HF_MODELS[0].id,
+  onProgress?: (info: HfDownloadProgress) => void
+): Promise<{ success: boolean; modelId: string; error?: string }> {
+  if (typeof window === "undefined") {
+    return { success: false, modelId: hfModelId, error: "Browser environment required" };
+  }
+
+  try {
+    const modelMeta = BROWSER_HF_MODELS.find((m) => m.id === hfModelId) || BROWSER_HF_MODELS[0];
+    onProgress?.({ status: "initializing", progress: 0, file: modelMeta.id });
+
+    const transformers = await import("@xenova/transformers");
+    transformers.env.allowLocalModels = false;
+    transformers.env.useBrowserCache = true;
+
+    const pipe = await transformers.pipeline(modelMeta.task, modelMeta.id, {
+      progress_callback: (evt: any) => {
+        if (!evt) return;
+        const pct =
+          typeof evt.progress === "number"
+            ? Math.min(100, Math.max(0, Math.round(evt.progress)))
+            : evt.total > 0 && typeof evt.loaded === "number"
+            ? Math.min(100, Math.round((evt.loaded / evt.total) * 100))
+            : undefined;
+        onProgress?.({
+          status: evt.status || "downloading",
+          file: evt.file,
+          progress: pct,
+          loaded: evt.loaded,
+          total: evt.total,
+        });
+      },
+    });
+
+    cachedHfPipeline = pipe;
+    cachedHfModelId = modelMeta.id;
+    onProgress?.({ status: "ready", progress: 100, file: modelMeta.id });
+    return { success: true, modelId: modelMeta.id };
+  } catch (err: any) {
+    return {
+      success: false,
+      modelId: hfModelId,
+      error: err?.message || "Failed to download HuggingFace browser model",
+    };
+  }
+}
 
 async function tryLocalOllama(
   systemPrompt: string,
@@ -106,21 +202,27 @@ async function tryLocalOllama(
 async function tryHuggingFaceBrowser(
   systemPrompt: string,
   userPrompt: string,
-  hfModel: string = "Xenova/Qwen1.5-0.5B-Chat",
+  hfModel: string = BROWSER_HF_MODELS[0].id,
   onPhase?: (phase: string) => void
 ): Promise<string | null> {
   if (typeof window === "undefined") return null;
   try {
-    onPhase?.("Loading HuggingFace WebAssembly model in browser...");
-    const transformers = await import("@xenova/transformers");
-    transformers.env.allowLocalModels = false;
-    transformers.env.useBrowserCache = true;
-
-    if (!cachedHfPipeline) {
-      cachedHfPipeline = await transformers.pipeline("text-generation", hfModel);
+    if (!cachedHfPipeline || cachedHfModelId !== hfModel) {
+      onPhase?.(`Loading ${hfModel} in browser...`);
+      const dl = await downloadHuggingFaceModel(hfModel);
+      if (!dl.success || !cachedHfPipeline) return null;
     }
 
-    onPhase?.("Generating locally in browser...");
+    onPhase?.("Generating locally in browser via HuggingFace...");
+    const modelMeta = BROWSER_HF_MODELS.find((m) => m.id === hfModel) || BROWSER_HF_MODELS[0];
+
+    if (modelMeta.task === "text2text-generation") {
+      const out = await cachedHfPipeline(`${systemPrompt}\n\nRequest: ${userPrompt}`, {
+        max_new_tokens: 380,
+      });
+      return Array.isArray(out) ? out[0]?.generated_text?.trim() || null : null;
+    }
+
     const promptText = `<|im_start|>system\n${systemPrompt}<|im_end|>\n<|im_start|>user\n${userPrompt}<|im_end|>\n<|im_start|>assistant\n`;
     const out = await cachedHfPipeline(promptText, {
       max_new_tokens: 380,
@@ -235,7 +337,7 @@ Ask me to:
 2. **"Write a cover letter"** — drafts a personalized cover letter locally
 3. **"Score my resume against this JD"** — runs instant zero-token ATS gap analysis
 
-*(Tip: Start [Ollama](https://ollama.com) locally on \`localhost:11434\` or enable HuggingFace WebAssembly mode for full open-ended local LLM generation.)*`;
+*(Tip: Download a HuggingFace model right in the panel below or start [Ollama](https://ollama.com) on \`localhost:11434\` for open-ended local LLM generation.)*`;
 }
 
 export async function runBrowserSwarmAgent(
@@ -247,7 +349,7 @@ export async function runBrowserSwarmAgent(
     memoryContext = "",
     backend = "auto",
     ollamaModel = "qwen2.5:3b",
-    hfModel = "Xenova/Qwen1.5-0.5B-Chat",
+    hfModel = BROWSER_HF_MODELS[0].id,
     onPhase,
     onToken,
   } = options;
@@ -272,7 +374,21 @@ export async function runBrowserSwarmAgent(
     .filter(Boolean)
     .join("\n\n");
 
-  // 3. Try Local Ollama if auto or ollama
+  // 3. If HuggingFace is explicitly selected OR already loaded in browser during auto mode
+  if (backend === "huggingface" || (backend === "auto" && cachedHfPipeline && cachedHfModelId === hfModel)) {
+    const hfText = await tryHuggingFaceBrowser(systemPrompt, prompt, hfModel, onPhase);
+    if (hfText) {
+      onToken?.(hfText);
+      return {
+        text: hfText,
+        backendUsed: "huggingface",
+        swarmResult,
+        privacyGuarantee: PRIVACY_GUARANTEE_TEXT,
+      };
+    }
+  }
+
+  // 4. Try Local Ollama if auto or ollama
   if (backend === "auto" || backend === "ollama") {
     onPhase?.("Checking local Ollama engine...");
     const ollamaText = await tryLocalOllama(systemPrompt, prompt, ollamaModel, onToken);
@@ -280,20 +396,6 @@ export async function runBrowserSwarmAgent(
       return {
         text: ollamaText,
         backendUsed: "ollama",
-        swarmResult,
-        privacyGuarantee: PRIVACY_GUARANTEE_TEXT,
-      };
-    }
-  }
-
-  // 4. Try HuggingFace in-browser if explicitly requested
-  if (backend === "huggingface") {
-    const hfText = await tryHuggingFaceBrowser(systemPrompt, prompt, hfModel, onPhase);
-    if (hfText) {
-      onToken?.(hfText);
-      return {
-        text: hfText,
-        backendUsed: "huggingface",
         swarmResult,
         privacyGuarantee: PRIVACY_GUARANTEE_TEXT,
       };
