@@ -466,6 +466,7 @@ export const MODEL_CAPABILITIES_MAP: Record<string, ModelCapabilities> = {
   "moonshotai/Kimi-K2-Instruct-0905": { ...TEXT_ONLY_TOOLS },
 
   // ── Specialized / Custom Models ───────────────────────────────────────────
+  "browser-distilled-swarm": { ...TEXT_ONLY_TOOLS },
   "lingo-ai": { ...TEXT_ONLY_TOOLS },
   "cedz-hr-qwen": { ...TEXT_ONLY_TOOLS },
   "ollama-local": { ...TEXT_ONLY_TOOLS },

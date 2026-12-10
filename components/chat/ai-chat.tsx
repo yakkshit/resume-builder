@@ -40,6 +40,7 @@ import {
     Square,
     ArrowDown,
     Coins,
+    ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -88,6 +89,8 @@ import {
     CapabilityLegendDialog,
 } from "@/components/ai-elements/model-selector";
 import { type ModelCapabilityKey, hasModelCapability } from "@/lib/model-capabilities";
+import { runBrowserSwarmAgent } from "@/lib/browser-ai/browser-llm";
+import { BrowserDistilledSwarm, PRIVACY_GUARANTEE_TEXT } from "@/lib/browser-ai/distilled-swarm";
 import {
     ToolSelector,
     ToolSelectorTrigger,
@@ -146,8 +149,10 @@ function hasConfiguredKeyForModel(modelVal: string, apiKeyOverride?: string): bo
     if (
         provider === "ollama" ||
         provider === "lingo-ai" ||
+        provider === "browser-local" ||
         modelVal === "ollama-local" ||
-        modelVal === "lingo-ai"
+        modelVal === "lingo-ai" ||
+        modelVal === "browser-distilled-swarm"
     ) {
         return true;
     }
@@ -291,15 +296,19 @@ const THINKING_LABELS = [
     "Composing recommendations",
 ];
 
-function ThinkingIndicator() {
+function ThinkingIndicator({ status = "submitted" }: { status?: string }) {
     const [labelIndex, setLabelIndex] = useState(0);
 
     useEffect(() => {
+        if (status === "streaming") return;
         const interval = setInterval(() => {
             setLabelIndex((prev) => (prev + 1) % THINKING_LABELS.length);
         }, 1300);
         return () => clearInterval(interval);
-    }, []);
+    }, [status]);
+
+    const currentLabel =
+        status === "streaming" ? "Generating response" : THINKING_LABELS[labelIndex];
 
     return (
         <motion.div
@@ -315,14 +324,14 @@ function ThinkingIndicator() {
             <div className="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-[#1e1e22]/90 border border-white/10 shadow-xl backdrop-blur-md">
                 <AnimatePresence mode="wait">
                     <motion.span
-                        key={labelIndex}
+                        key={currentLabel}
                         initial={{ opacity: 0, y: 5 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: -5 }}
                         transition={{ duration: 0.22, ease: "easeOut" }}
                         className="text-xs font-medium text-neutral-200 min-w-[70px]"
                     >
-                        {THINKING_LABELS[labelIndex]}
+                        {currentLabel}
                     </motion.span>
                 </AnimatePresence>
                 <span className="mo-dots text-indigo-400 flex items-center" aria-hidden="true">
@@ -969,7 +978,7 @@ function MessageBubble({
                 </div>
             )}
 
-            <div className={`flex flex-col gap-2 ${isUser ? "items-end" : "items-start"} ${isUser ? "max-w-[90%]" : "w-full max-w-[min(980px,calc(100%-3rem))]"}`}>
+            <div className={`flex flex-col gap-2 min-w-0 ${isUser ? "items-end max-w-[90%]" : "items-start flex-1 max-w-full sm:max-w-[min(980px,calc(100%-3rem))]"}`}>
                 {showReasoning ? (
                     <Reasoning
                         className="w-full max-w-[min(720px,calc(100%-3rem))]"
@@ -2089,6 +2098,16 @@ export default function AICareerAssistantChat() {
     const isSplitLayout = webviewOpen || activeStageComponent !== null;
     const [attachedFiles, setAttachedFiles] = useState<File[]>([]);
     const [fallbackNotice, setFallbackNotice] = useState<string | null>(null);
+    const [localGenerating, setLocalGenerating] = useState(false);
+    const [swarmPhase, setSwarmPhase] = useState<string>("");
+    const [isMobileViewport, setIsMobileViewport] = useState(false);
+
+    useEffect(() => {
+        const updateViewport = () => setIsMobileViewport(window.innerWidth < 768);
+        updateViewport();
+        window.addEventListener("resize", updateViewport);
+        return () => window.removeEventListener("resize", updateViewport);
+    }, []);
     const scrollRef = useRef<HTMLDivElement>(null);
     const bottomAnchorRef = useRef<HTMLDivElement>(null);
     const toasterRef = useRef<ToasterRef>(null);
@@ -2597,27 +2616,57 @@ export default function AICareerAssistantChat() {
     const [currentSessionId, setCurrentSessionId] = useState<string>("");
 
     useEffect(() => {
-        const saved = tryLocalStorageGet("chat_sessions");
-        if (saved) {
-            setSessions(JSON.parse(saved));
-            // If there are saved sessions, set the current session to the most recently updated one
-            const lastSession = JSON.parse(saved).sort((a: any, b: any) => b.updatedAt - a.updatedAt)[0];
-            if (lastSession) {
-                setCurrentSessionId(lastSession.id);
-            } else {
-                // If no sessions, create a default one
-                const defaultSession = { id: "default", title: "New Chat", createdAt: Date.now(), updatedAt: Date.now() };
-                setSessions([defaultSession]);
-                tryLocalStorageSet("chat_sessions", JSON.stringify([defaultSession]));
-                setCurrentSessionId("default");
+        let parsedSessions: any[] = [];
+        try {
+            const saved = tryLocalStorageGet("chat_sessions");
+            if (saved) parsedSessions = JSON.parse(saved);
+        } catch {
+            parsedSessions = [];
+        }
+
+        // Preserve current session ONLY on page refresh (via sessionStorage).
+        // When opening the web app fresh in a new tab/session, always start with a New Chat.
+        const activeSessionFromTab =
+            typeof window !== "undefined" ? window.sessionStorage.getItem("ai_chat_active_session_id") : null;
+
+        if (activeSessionFromTab && parsedSessions.some((s: any) => s.id === activeSessionFromTab)) {
+            setSessions(parsedSessions);
+            setCurrentSessionId(activeSessionFromTab);
+            return;
+        }
+
+        // Fresh app open: reuse an existing empty "New Chat" or create a fresh one
+        const existingEmpty = parsedSessions.find((s: any) => {
+            if (s.title !== "New Chat") return false;
+            const msgs = tryLocalStorageGet(`chat_messages_${s.id}`);
+            return !msgs || msgs === "[]";
+        });
+
+        if (existingEmpty) {
+            setSessions(parsedSessions);
+            setCurrentSessionId(existingEmpty.id);
+            if (typeof window !== "undefined") {
+                window.sessionStorage.setItem("ai_chat_active_session_id", existingEmpty.id);
             }
         } else {
-            const defaultSession = { id: "default", title: "New Chat", createdAt: Date.now(), updatedAt: Date.now() };
-            setSessions([defaultSession]);
-            tryLocalStorageSet("chat_sessions", JSON.stringify([defaultSession]));
-            setCurrentSessionId("default");
+            const freshId = Date.now().toString();
+            const freshSession = { id: freshId, title: "New Chat", createdAt: Date.now(), updatedAt: Date.now() };
+            const nextSessions = [freshSession, ...parsedSessions];
+            setSessions(nextSessions);
+            tryLocalStorageSet("chat_sessions", JSON.stringify(nextSessions));
+            setCurrentSessionId(freshId);
+            if (typeof window !== "undefined") {
+                window.sessionStorage.setItem("ai_chat_active_session_id", freshId);
+            }
         }
     }, []);
+
+    // Keep sessionStorage in sync so page refreshes stay on the active chat
+    useEffect(() => {
+        if (currentSessionId && typeof window !== "undefined") {
+            window.sessionStorage.setItem("ai_chat_active_session_id", currentSessionId);
+        }
+    }, [currentSessionId]);
 
 
     // When currentSessionId changes, load its messages
@@ -2837,7 +2886,7 @@ export default function AICareerAssistantChat() {
     };
 
 
-    const isLoading = status === "streaming" || status === "submitted";
+    const isLoading = status === "streaming" || status === "submitted" || localGenerating;
 
     const canonicalResumeKey = React.useMemo(() => {
         const streamingLast =
@@ -2847,16 +2896,72 @@ export default function AICareerAssistantChat() {
 
     const showWelcome = messages.length === 0;
 
-    // Scroll to bottom on new messages ONLY if user was already at the bottom
+    // Always scroll to bottom when the user submits a new prompt or while streaming if pinned to bottom
     useEffect(() => {
+        if (status === "submitted") {
+            isAtBottomRef.current = true;
+            setShowScrollButton(false);
+        }
         if (isAtBottomRef.current) {
-            if (bottomAnchorRef.current) {
-                bottomAnchorRef.current.scrollIntoView({ behavior: isLoading ? "auto" : "smooth" });
-            } else if (scrollRef.current) {
-                scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-            }
+            requestAnimationFrame(() => {
+                if (scrollRef.current) {
+                    scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+                } else if (bottomAnchorRef.current) {
+                    bottomAnchorRef.current.scrollIntoView({ behavior: isLoading ? "auto" : "smooth" });
+                }
+            });
         }
     }, [messages, isLoading, status]);
+
+    const runLocalSwarmPrompt = useCallback(async (text: string) => {
+        const userMsgId = `local-u-${Date.now()}`;
+        const assistantMsgId = `local-a-${Date.now() + 1}`;
+        const userMsg: any = {
+            id: userMsgId,
+            role: "user",
+            parts: [{ type: "text", text }],
+        };
+        const assistantMsg: any = {
+            id: assistantMsgId,
+            role: "assistant",
+            parts: [{ type: "text", text: "" }],
+        };
+
+        setMessages((prev: any[]) => [...prev, userMsg, assistantMsg]);
+        setLocalGenerating(true);
+        isAtBottomRef.current = true;
+        setShowScrollButton(false);
+
+        try {
+            const resumeData = loadFullResumeFromStorage();
+            const memoryText = buildMemoryContextText([userMsg]);
+            const result = await runBrowserSwarmAgent({
+                prompt: text,
+                resumeData,
+                memoryContext: memoryText,
+                backend: "auto",
+                onPhase: (p) => setSwarmPhase(p),
+                onToken: (partial) => {
+                    setMessages((prev: any[]) =>
+                        prev.map((m) =>
+                            m.id === assistantMsgId ? { ...m, parts: [{ type: "text", text: partial }] } : m
+                        )
+                    );
+                },
+            });
+
+            setMessages((prev: any[]) =>
+                prev.map((m) =>
+                    m.id === assistantMsgId ? { ...m, parts: [{ type: "text", text: result.text }] } : m
+                )
+            );
+        } catch (err: any) {
+            showToast("error", err?.message || "Local Browser Swarm failed to generate response.");
+        } finally {
+            setLocalGenerating(false);
+            setSwarmPhase("");
+        }
+    }, [setMessages, showToast]);
 
     const handleSend = useCallback(async () => {
         const trimmed = input.trim();
@@ -2876,8 +2981,15 @@ export default function AICareerAssistantChat() {
 
         setInput("");
         setAttachedFiles([]);
-        sendMessage({ text });
-    }, [input, attachedFiles, activeTools, sendMessage]);
+        isAtBottomRef.current = true;
+        setShowScrollButton(false);
+        if (settings.model === "browser-distilled-swarm") {
+            await runLocalSwarmPrompt(text);
+        } else {
+            sendMessage({ text });
+        }
+        requestAnimationFrame(() => scrollToBottom());
+    }, [input, attachedFiles, activeTools, sendMessage, scrollToBottom, settings.model, runLocalSwarmPrompt]);
 
     // NOTE: We intentionally do NOT auto-open job suggestions after CV generation.
     // Jobs should appear only when the user explicitly asks for them.
@@ -2892,8 +3004,15 @@ export default function AICareerAssistantChat() {
             text = `[Active Tools: ${userTools.join(", ")}]\n\n${text}`;
         }
         setInput("");
-        sendMessage({ text });
-    }, [sendMessage]);
+        isAtBottomRef.current = true;
+        setShowScrollButton(false);
+        if (settings.model === "browser-distilled-swarm") {
+            void runLocalSwarmPrompt(text);
+        } else {
+            sendMessage({ text });
+        }
+        requestAnimationFrame(() => scrollToBottom());
+    }, [sendMessage, scrollToBottom, settings.model, runLocalSwarmPrompt]);
 
     const handleExport = () => {
         const safeJsonParse = (raw: string | null) => {
@@ -3156,10 +3275,10 @@ export default function AICareerAssistantChat() {
             {/* Main Workspace Layout (Supports Split Webview / Component Stage + Chat) */}
             {isSplitLayout ? (
                 <ResizablePanelGroup
-                    direction={webviewSplitMode === "vertical" ? "vertical" : "horizontal"}
+                    direction={isMobileViewport || webviewSplitMode === "vertical" ? "vertical" : "horizontal"}
                     className="flex-1 h-full w-full min-h-0 z-10"
                 >
-                    {webviewSplitMode === "vertical" && (
+                    {(isMobileViewport || webviewSplitMode === "vertical") && (
                         <>
                             <ResizablePanel defaultSize={50} minSize={25} className="h-full relative">
                                 {webviewOpen && activeStageComponent ? (
@@ -3358,9 +3477,9 @@ export default function AICareerAssistantChat() {
                                             {/* Inline Banner for 402 / Unconfigured Errors */}
                                             <ChatInlineErrorBanner error={parsedChatError} router={router} />
 
-                                            {/* Animated Thinking Indicator */}
+                                            {/* Animated Thinking / Generating Indicator */}
                                             <AnimatePresence>
-                                                {status === "submitted" && <ThinkingIndicator />}
+                                                {(status === "submitted" || status === "streaming") && <ThinkingIndicator status={status} />}
                                             </AnimatePresence>
 
                                             {/* Invisible Bottom Anchor Ref */}
@@ -3442,7 +3561,7 @@ export default function AICareerAssistantChat() {
                         </AnimatePresence>
                     </ResizablePanel>
 
-                    {webviewSplitMode === "horizontal" && (
+                    {!isMobileViewport && webviewSplitMode === "horizontal" && (
                         <>
                             <ResizableHandle withHandle />
                             <ResizablePanel defaultSize={50} minSize={30} className="h-full relative">
@@ -3641,10 +3760,38 @@ export default function AICareerAssistantChat() {
                                     {/* Inline Banner for 402 / Unconfigured Errors */}
                                     <ChatInlineErrorBanner error={parsedChatError} router={router} />
 
-                                    {/* Animated Thinking Indicator */}
+                                    {/* Animated Thinking / Generating Indicator */}
                                     <AnimatePresence>
-                                        {status === "submitted" && <ThinkingIndicator />}
+                                        {(status === "submitted" || status === "streaming" || localGenerating) && (
+                                            <ThinkingIndicator status={localGenerating ? "streaming" : status} />
+                                        )}
                                     </AnimatePresence>
+
+                                    {settings.model === "browser-distilled-swarm" && (
+                                        <div className="mx-auto max-w-2xl rounded-xl border border-emerald-500/30 bg-emerald-950/20 px-3.5 py-2.5 text-xs text-emerald-200 flex flex-wrap items-center justify-between gap-2">
+                                            <div className="flex items-center gap-2 min-w-0">
+                                                <ShieldCheck className="size-4 text-emerald-400 shrink-0" />
+                                                <span className="truncate">{swarmPhase || PRIVACY_GUARANTEE_TEXT}</span>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    const swarm = BrowserDistilledSwarm.loadFromBrowser();
+                                                    const trained = swarm.trainOnUserData(
+                                                        loadFullResumeFromStorage(),
+                                                        buildMemoryContextText([])
+                                                    );
+                                                    showToast(
+                                                        "success",
+                                                        `Swarm distilled ${trained.samplesCount} local features from your Memory Vault.`
+                                                    );
+                                                }}
+                                                className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/30 text-emerald-200 font-medium text-[11px] shrink-0 transition-colors"
+                                            >
+                                                Train Swarm on My Vault
+                                            </button>
+                                        </div>
+                                    )}
 
                                     {/* Invisible Bottom Anchor Ref */}
                                     <div ref={bottomAnchorRef} className="h-px w-full pointer-events-none" />

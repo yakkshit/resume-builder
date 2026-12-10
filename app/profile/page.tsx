@@ -1031,7 +1031,7 @@ export default function ProfileDashboardPage() {
   }, [keys]);
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-[#0c0c0e] text-[#f4f4f5] antialiased">
+    <div className="flex h-[100dvh] w-full overflow-hidden bg-[#0c0c0e] text-[#f4f4f5] antialiased">
       {/* Mobile Backdrop */}
       {mobileNavOpen && (
         <div

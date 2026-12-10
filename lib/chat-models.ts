@@ -380,6 +380,7 @@ const RAW_AVAILABLE_MODELS: AvailableModel[] = [
   { value: "moonshotai/Kimi-K2-Instruct-0905", label: "Kimi K2 0905 (Baseten)", provider: "Baseten" },
 
   // Local & Custom
+  { value: "browser-distilled-swarm", label: "Browser Swarm AI (Private Local)", provider: "Browser Local" },
   ...(HOSTED_PROVIDER_ENABLED
     ? [{ value: "cedz-hr-qwen", label: "Cedz HR Qwen", provider: "CedzLabs Hosted" }]
     : []),
@@ -489,6 +490,7 @@ export function resolveProvider(modelName?: unknown): string {
     if (p.includes("cerebras")) return "cerebras";
     if (p.includes("baseten")) return "baseten";
     if (p.includes("ollama")) return "ollama";
+    if (p.includes("browser")) return "browser-local";
     if (p.includes("cedzlabs") || p.includes("fcukoff")) return "cedzlabs-hosted";
     return p;
   }
