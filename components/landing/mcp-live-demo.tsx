@@ -23,7 +23,6 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { LoadTokensDialog } from "@/components/tokens/load-tokens-dialog";
 
 type DemoToolId = "get_memory_vault" | "tailor_resume_for_job" | "search_jobs" | "ask_career_coach" | "generate_interview_questions";
 
@@ -149,7 +148,6 @@ export function McpLiveDemo() {
   const [remainingQuota, setRemainingQuota] = useState(98);
   const [copied, setCopied] = useState(false);
   const [activeView, setActiveView] = useState<"response" | "curl" | "mcp">("response");
-  const [loadTokensOpen, setLoadTokensOpen] = useState(false);
 
   const currentTool = DEMO_TOOLS.find((t) => t.name === selectedToolId) || DEMO_TOOLS[0];
 
@@ -203,23 +201,13 @@ export function McpLiveDemo() {
           </Badge>
         </div>
 
-        {/* Quota Ticker & Load Tokens Action */}
+        {/* Unlimited MCP Status */}
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-1.5 text-neutral-300">
             <Sliders className="h-3 w-3 text-primary" />
-            <span className="text-[11px]">Daily Admin Quota:</span>
-            <strong className="text-emerald-400 font-mono text-xs">{remainingQuota} / 100</strong>
-            <span className="text-[10px] text-neutral-500 font-mono hidden md:inline">(Resets 00:00 UTC)</span>
+            <span className="text-[11px]">MCP Requests:</span>
+            <strong className="text-emerald-400 font-mono text-xs">Unlimited</strong>
           </div>
-          <button
-            type="button"
-            onClick={() => setLoadTokensOpen(true)}
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition-colors shadow-xs"
-          >
-            <Coins className="size-3 text-amber-400" />
-            <span>Load Tokens</span>
-            <span className="text-[9px] font-mono uppercase bg-amber-500/25 text-amber-200 px-1 py-0.2 rounded font-bold">Coming Soon...</span>
-          </button>
           <Badge variant="outline" className="text-[10px] bg-white/5 text-neutral-400 border-white/10 font-mono hidden lg:inline-flex">
             Firebase Synced
           </Badge>
@@ -399,8 +387,6 @@ export function McpLiveDemo() {
           </div>
         </div>
       </div>
-
-      <LoadTokensDialog open={loadTokensOpen} onOpenChange={setLoadTokensOpen} />
     </div>
   );
 }

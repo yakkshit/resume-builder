@@ -11,6 +11,7 @@ try {
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  devIndicators: false,
   transpilePackages: ["@browsermt/bergamot-translator", "franc-min", "trigram-utils"],
   // Do NOT set `allowedDevOrigins` unless you list every dev hostname you use.
   // When set, Next switches from "warn" to **block** for unknown origins and breaks /_next/* loads.

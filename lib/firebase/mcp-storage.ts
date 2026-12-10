@@ -28,7 +28,7 @@ const inMemoryConfigs = new Map<string, UserMcpConfig>(); // keyed by userId and
 const inMemoryUsage = new Map<string, McpDailyUsage>(); // keyed by `${userId}:${date}`
 const inMemoryLogs = new Map<string, McpLogEntry[]>(); // keyed by userId
 
-const DEFAULT_DAILY_LIMIT = 100;
+const DEFAULT_DAILY_LIMIT = 1_000_000; // Effectively unlimited MCP requests
 
 export function getUtcDateString(date: Date = new Date()): string {
   return date.toISOString().slice(0, 10);
@@ -482,7 +482,7 @@ export function verifyMcpRequestAuth(
 }
 
 /**
- * Check and consume daily rate limit quota (100 requests per day)
+ * Track MCP request usage telemetry with no rate-limit blocking (unlimited MCP requests)
  */
 export async function checkAndConsumeQuota(
   userId: string,
@@ -511,7 +511,7 @@ export async function checkAndConsumeQuota(
   }
 
   const config = await getUserMcpConfig(userId);
-  const limit = config.dailyLimit || DEFAULT_DAILY_LIMIT;
+  const limit = Math.max(config.dailyLimit || DEFAULT_DAILY_LIMIT, DEFAULT_DAILY_LIMIT);
 
   if (!usage) {
     usage = {
@@ -526,19 +526,7 @@ export async function checkAndConsumeQuota(
     };
   }
 
-  // Check quota
-  if (usage.requestsCount + requestedCount > limit) {
-    return {
-      allowed: false,
-      remaining: Math.max(0, limit - usage.requestsCount),
-      limit,
-      used: usage.requestsCount,
-      resetsAt,
-      message: `Daily MCP & Tool quota exceeded (${usage.requestsCount}/${limit} requests used today). Quota resets at ${resetsAt}.`,
-    };
-  }
-
-  // Increment usage
+  // Increment usage telemetry (no hard cap enforced)
   usage.requestsCount += requestedCount;
   usage.remainingRequests = Math.max(0, limit - usage.requestsCount);
   usage.lastRequestAt = new Date().toISOString();
@@ -590,7 +578,7 @@ export async function getMcpUsageStats(
   }
 
   const config = await getUserMcpConfig(userId);
-  const limit = config.dailyLimit || DEFAULT_DAILY_LIMIT;
+  const limit = Math.max(config.dailyLimit || DEFAULT_DAILY_LIMIT, DEFAULT_DAILY_LIMIT);
 
   if (!usage) {
     usage = {

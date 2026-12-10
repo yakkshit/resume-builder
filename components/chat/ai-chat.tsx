@@ -141,6 +141,32 @@ export function readChatGlobalProfile(): Record<string, unknown> | null {
     }
 }
 
+function hasConfiguredKeyForModel(modelVal: string, apiKeyOverride?: string): boolean {
+    const provider = resolveProvider(modelVal);
+    if (
+        provider === "ollama" ||
+        provider === "lingo-ai" ||
+        modelVal === "ollama-local" ||
+        modelVal === "lingo-ai"
+    ) {
+        return true;
+    }
+
+    const providerKeys = loadProviderKeys() as Record<string, string | undefined>;
+    const chatProfile = readChatGlobalProfile();
+    const profileKeys = ((chatProfile && typeof chatProfile === "object" && (chatProfile as any).apiKeys) || {}) as Record<string, string | undefined>;
+
+    if (apiKeyOverride) return true;
+    if (providerKeys[provider] || profileKeys[provider]) return true;
+    if (
+        (provider === "google" || provider === "gemini") &&
+        (providerKeys.google || providerKeys.gemini || profileKeys.google || profileKeys.gemini)
+    ) {
+        return true;
+    }
+    return false;
+}
+
 function ChatInlineErrorBanner({ error, router }: { error: any; router: any }) {
     if (!error) return null;
     const isNoProviderKey = error.code === "NO_PROVIDER_KEY";
@@ -1252,32 +1278,10 @@ function ChatInput({
         return Array.from(map.entries()).map(([provider, models]) => ({ provider, models }));
     }, [capabilityFilter]);
 
-    const hasConfiguredKey = useCallback((modelVal: string) => {
-        const provider = resolveProvider(modelVal);
-        // Keyless / local offline providers don't need external API keys
-        if (
-            provider === "ollama" ||
-            provider === "lingo-ai" ||
-            modelVal === "ollama-local" ||
-            modelVal === "lingo-ai"
-        ) {
-            return true;
-        }
-
-        const providerKeys = loadProviderKeys() as Record<string, string | undefined>;
-        const chatProfile = readChatGlobalProfile();
-        const profileKeys = ((chatProfile && typeof chatProfile === "object" && (chatProfile as any).apiKeys) || {}) as Record<string, string | undefined>;
-
-        if (settings.apiKey) return true;
-        if (providerKeys[provider] || profileKeys[provider]) return true;
-        if (
-            (provider === "google" || provider === "gemini") &&
-            (providerKeys.google || providerKeys.gemini || profileKeys.google || profileKeys.gemini)
-        ) {
-            return true;
-        }
-        return false;
-    }, [settings.apiKey]);
+    const hasConfiguredKey = useCallback(
+        (modelVal: string) => hasConfiguredKeyForModel(modelVal, settings.apiKey),
+        [settings.apiKey],
+    );
 
     const isWebSearchActive = activeTools.includes("web-search");
 
@@ -2062,19 +2066,6 @@ function ChatInput({
                             </div>
                         </ToolSelectorContent>
                     </ToolSelector>
-
-                    {/* Token Wallet & Promo Code Link */}
-                    <Link
-                        href="/payandwallet"
-                        className={cn(
-                            "items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 transition-all shadow-xs shrink-0 cursor-pointer",
-                            inSplitPanel ? "hidden xl:inline-flex" : "hidden sm:inline-flex"
-                        )}
-                        title="Token Wallet & Promo Code"
-                    >
-                        <Coins className="size-3 text-emerald-400" />
-                        <span>Token Wallet</span>
-                    </Link>
                 </div>
             </div>
         </div>
@@ -2382,8 +2373,10 @@ export default function AICareerAssistantChat() {
         return () => window.removeEventListener("ai-chat-profile-updated", onProfileUpdated as EventListener);
     }, []);
 
+    const regenerateRef = useRef<(() => void) | null>(null);
+
     // Wire up real AI SDK → /api/chat
-    const { messages, sendMessage, status, error, stop, setMessages } = useChat({
+    const { messages, sendMessage, status, error, stop, setMessages, regenerate } = useChat({
         transport: new DefaultChatTransport({
             api: "/api/chat",
             prepareSendMessagesRequest: ({ messages, id }) => {
@@ -2530,16 +2523,17 @@ export default function AICareerAssistantChat() {
             if (msg.includes("provider_unreachable") || msg.includes("fetch failed")) {
                 // Auto-fallback: check if another configured provider exists
                 const candidate = AVAILABLE_MODELS.find(
-                    (m) => m.value !== settings.model && hasConfiguredKey(m.value)
+                    (m) => m.value !== settings.model && hasConfiguredKeyForModel(m.value, settings.apiKey)
                 );
-                const fallbackModel = candidate?.value || (hasConfiguredKey("gemini-2.5-flash") ? "gemini-2.5-flash" : null);
+                const fallbackModel = candidate?.value || (hasConfiguredKeyForModel("gemini-2.5-flash", settings.apiKey) ? "gemini-2.5-flash" : null);
 
                 if (fallbackModel && fallbackModel !== settings.model) {
                     const prevLabel = AVAILABLE_MODELS.find((m) => m.value === settings.model)?.label || settings.model;
                     const nextLabel = AVAILABLE_MODELS.find((m) => m.value === fallbackModel)?.label || fallbackModel;
+                    settingsRef.current = { ...settingsRef.current, model: fallbackModel };
                     updateSettings({ model: fallbackModel });
                     setFallbackNotice(`${prevLabel} is unavailable — switched to ${nextLabel}.`);
-                    reload();
+                    queueMicrotask(() => regenerateRef.current?.());
                     return;
                 }
                 return;
@@ -2563,6 +2557,7 @@ export default function AICareerAssistantChat() {
             showToast("error", "AI error: Failed to generate response");
         },
     });
+    regenerateRef.current = regenerate;
 
     const parsedChatError = useMemo(() => {
         if (fallbackNotice) {

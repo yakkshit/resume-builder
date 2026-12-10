@@ -570,27 +570,17 @@ export function DynamicMcpSettings({ userId, userName }: DynamicMcpSettingsProps
         </div>
       </div>
 
-      {/* ── CARD 2: DAILY QUOTA & TELEMETRY METER (100 REQUESTS/DAY) ──────────────────── */}
+      {/* ── CARD 2: TELEMETRY METER (UNLIMITED REQUESTS) ──────────────────── */}
       <div className="rounded-xl border border-white/[0.08] bg-[#16161a] p-5 shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
           <div className="flex items-center gap-2">
             <Sliders className="h-4 w-4 text-primary" />
-            <h3 className="text-sm font-semibold text-white">Daily Admin Quota & Token Meter</h3>
+            <h3 className="text-sm font-semibold text-white">MCP Request Telemetry</h3>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-neutral-400">
-              <strong className="text-white font-mono">{stats.remaining}</strong> / {stats.limit} requests left today
+              <strong className="text-emerald-400 font-mono">Unlimited</strong> requests ({stats.used} used today)
             </span>
-            <Link href="/payandwallet">
-              <Button
-                type="button"
-                size="sm"
-                className="h-7 px-2.5 text-xs gap-1.5 bg-gradient-to-r from-amber-500/20 via-orange-500/20 to-primary/20 border border-amber-500/35 text-amber-200 hover:text-white hover:border-amber-500/50 rounded-lg shadow-sm"
-              >
-                <Coins className="size-3.5 text-amber-400" />
-                <span>Token Wallet &amp; Promo Code</span>
-              </Button>
-            </Link>
             <Button
               type="button"
               size="sm"
@@ -600,8 +590,8 @@ export function DynamicMcpSettings({ userId, userName }: DynamicMcpSettingsProps
             >
               Refresh
             </Button>
-            <Badge variant="outline" className="text-[10px] bg-white/5 text-neutral-300 font-mono">
-              Resets 00:00 UTC
+            <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-300 border-emerald-500/25 font-mono">
+              No Daily Cap
             </Badge>
           </div>
         </div>

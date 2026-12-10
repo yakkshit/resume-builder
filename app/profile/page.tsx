@@ -1127,19 +1127,6 @@ export default function ProfileDashboardPage() {
 
         {/* Bottom Sidebar Footer */}
         <div className="pt-3 border-t border-white/[0.08] space-y-2.5 shrink-0">
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => setActiveTab("usage")}
-            className="w-full h-7 px-2.5 text-xs gap-1.5 bg-gradient-to-r from-emerald-500/15 via-teal-500/15 to-primary/15 border border-emerald-500/30 hover:border-emerald-500/50 text-emerald-200 hover:text-white rounded-lg shadow-xs flex items-center justify-between"
-          >
-            <div className="flex items-center gap-1.5">
-              <Coins className="size-3 text-emerald-400 shrink-0" />
-              <span className="font-medium text-[11px]">Token Wallet</span>
-            </div>
-            <span className="text-[9px] font-mono uppercase bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded font-bold border border-emerald-500/25">Wallet</span>
-          </Button>
-
           {/* User Profile & Sign Out Card */}
           <div className="flex items-center justify-between p-2 rounded-xl bg-white/[0.03] border border-white/[0.06] hover:bg-white/5 transition-colors">
             <div className="flex items-center gap-2.5 min-w-0 flex-1">
@@ -1213,17 +1200,6 @@ export default function ProfileDashboardPage() {
                     Standard Local Storage
                   </span>
                 )}
-
-                <Link href="/payandwallet">
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="h-7 px-2.5 text-xs gap-1.5 bg-gradient-to-r from-amber-500/20 via-orange-500/20 to-primary/20 border border-amber-500/35 text-amber-200 hover:text-white rounded-full shadow-xs"
-                  >
-                    <Coins className="size-3 text-amber-400" />
-                    <span>Token Wallet</span>
-                  </Button>
-                </Link>
               </div>
             </div>
 

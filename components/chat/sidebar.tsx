@@ -229,29 +229,6 @@ export function ChatSidebar({
               <TooltipContent side="right" className="text-xs">Cover Letters</TooltipContent>
             </Tooltip>
 
-            {onOpenWebview && (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    onClick={onOpenWebview}
-                    className={cn(
-                      "size-9 rounded-xl flex items-center justify-center transition-colors",
-                      webviewOpen
-                        ? "bg-indigo-600 text-white"
-                        : "text-neutral-400 hover:text-white hover:bg-white/10"
-                    )}
-                    aria-label="In-App Web Browser"
-                  >
-                    <Globe className="size-4" />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent side="right" className="text-xs">
-                  {webviewOpen ? "Close In-App Browser" : "Open Chromium Browser"}
-                </TooltipContent>
-              </Tooltip>
-            )}
-
             {onOpenMcp && (
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -407,31 +384,8 @@ export function ChatSidebar({
               </div>
 
               {/* Tools & Links */}
+              {/* Dynamic MCP & Tools */}
               <div className="pt-2 space-y-0.5">
-                {onOpenWebview && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onOpenWebview();
-                      if (window.innerWidth < 768) onClose();
-                    }}
-                    className={cn(
-                      "w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-xs transition-colors",
-                      webviewOpen
-                        ? "bg-indigo-600/20 text-indigo-300 border border-indigo-500/30"
-                        : "text-neutral-400 hover:text-white hover:bg-white/5"
-                    )}
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <Globe className="size-3.5 text-indigo-400" />
-                      <span>In-App Web Browser</span>
-                    </div>
-                    {webviewOpen && (
-                      <span className="text-[10px] bg-indigo-500/30 text-indigo-300 px-1.5 py-0.5 rounded font-medium">Active</span>
-                    )}
-                  </button>
-                )}
-
                 {onOpenMcp && (
                   <button
                     type="button"
@@ -449,37 +403,10 @@ export function ChatSidebar({
                       <Plug className="size-3.5 text-purple-400 group-hover:scale-110 transition-transform" />
                       <span>Dynamic MCP &amp; Tools</span>
                     </div>
-                    <span className="text-[9px] bg-purple-500/20 text-purple-300 border border-purple-500/30 px-1.5 py-0.2 rounded font-mono font-medium">
-                      100/day
+                    <span className="text-[9px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-1.5 py-0.2 rounded font-mono font-medium">
+                      Unlimited
                     </span>
                   </button>
-                )}
-              </div>
-
-              {/* Projects Collapsible Group */}
-              <div className="pt-2">
-                <button
-                  type="button"
-                  onClick={() => setProjectsExpanded(!projectsExpanded)}
-                  className="w-full flex items-center justify-between px-3 py-1 text-xs text-neutral-400 hover:text-white transition-colors"
-                >
-                  <span className="text-[11px] font-medium text-neutral-400">Projects</span>
-                  <ChevronDown className={cn("size-3 transition-transform", !projectsExpanded && "-rotate-90")} />
-                </button>
-                {projectsExpanded && (
-                  <div className="pl-3 pt-1 space-y-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onNewSession();
-                        onClose();
-                      }}
-                      className="w-full flex items-center gap-2 px-2 py-1 rounded text-neutral-400 hover:text-white text-xs hover:bg-white/5 transition-colors"
-                    >
-                      <Plus className="size-3" />
-                      <span>New Project</span>
-                    </button>
-                  </div>
                 )}
               </div>
 

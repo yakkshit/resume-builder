@@ -47,7 +47,7 @@ export function SidebarIntegrationsAccordion({ settings, onSettingsChange }: Pro
           </AccordionTrigger>
           <AccordionContent className="space-y-2 pb-2.5 pt-0 text-[11px] leading-relaxed text-muted-foreground">
             <p className="text-xs">
-              Configure Dynamic MCP tools, shared Memory Vault, and 100 req/day quota.
+              Configure Dynamic MCP tools, shared Memory Vault, and unlimited MCP requests.
             </p>
             <div className="flex items-center gap-1.5 pt-1">
               <Button

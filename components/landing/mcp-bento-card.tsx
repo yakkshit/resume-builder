@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { LoadTokensDialog } from "@/components/tokens/load-tokens-dialog";
 
 interface ToolOption {
   id: string;
@@ -76,7 +75,6 @@ export function McpBentoCard() {
   const [isExecuting, setIsExecuting] = useState(false);
   const [hasExecuted, setHasExecuted] = useState(true);
   const [copied, setCopied] = useState(false);
-  const [loadTokensOpen, setLoadTokensOpen] = useState(false);
 
   const handleToolChange = (id: string) => {
     setSelectedToolId(id);
@@ -131,13 +129,9 @@ export function McpBentoCard() {
               {copied ? <Check className="size-3 text-[#aff33e]" /> : <Copy className="size-3" />}
               <span>{copied ? "Copied" : "cURL"}</span>
             </button>
-            <button
-              type="button"
-              onClick={() => setLoadTokensOpen(true)}
-              className="text-[10px] font-mono px-2 py-0.5 rounded-full border border-white/10 hover:border-white/20 text-zinc-400 hover:text-white transition-colors"
-            >
-              Tokens: 100/100
-            </button>
+            <span className="text-[10px] font-mono px-2 py-0.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 text-emerald-300">
+              MCP: Unlimited
+            </span>
           </div>
         </div>
 
@@ -210,8 +204,6 @@ export function McpBentoCard() {
           )}
         </AnimatePresence>
       </div>
-
-      <LoadTokensDialog open={loadTokensOpen} onOpenChange={setLoadTokensOpen} />
     </div>
   );
 }

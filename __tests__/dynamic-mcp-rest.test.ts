@@ -47,8 +47,8 @@ describe("Dynamic Custom MCP & REST Platform with Multi-Auth, Shared Memory Vaul
     expect(data.tool).toBe("get_memory_vault");
     expect(data.result.vaultMarkdown).toBeDefined();
     expect(data.quota).toBeDefined();
-    expect(data.quota.limit).toBe(100);
-    expect(data.quota.remaining).toBeLessThanOrEqual(100);
+    expect(data.quota.limit).toBeGreaterThanOrEqual(1_000_000);
+    expect(data.quota.remaining).toBeLessThanOrEqual(data.quota.limit);
   });
 
   it("enforces Bearer token authentication when configured", async () => {
@@ -212,11 +212,11 @@ describe("Dynamic Custom MCP & REST Platform with Multi-Auth, Shared Memory Vaul
     expect(intData.result.questions.length).toBeGreaterThan(0);
   });
 
-  it("enforces daily limit of 100 requests per user and returns rate limit headers", async () => {
-    const quota = await checkAndConsumeQuota(testUserId, 1);
+  it("allows unlimited MCP requests per user and returns telemetry headers", async () => {
+    const quota = await checkAndConsumeQuota(testUserId, 150);
     expect(quota.allowed).toBe(true);
-    expect(quota.limit).toBe(100);
-    expect(quota.remaining).toBeLessThan(100);
+    expect(quota.limit).toBeGreaterThanOrEqual(1_000_000);
+    expect(quota.remaining).toBeLessThan(quota.limit);
 
     // Call quota telemetry tool
     const quotaReq = new NextRequest(`http://localhost:3000/api/mcp/rest/${testSlug}`, {
@@ -225,7 +225,7 @@ describe("Dynamic Custom MCP & REST Platform with Multi-Auth, Shared Memory Vaul
       body: JSON.stringify({ tool: "get_mcp_quota_status", args: {} }),
     });
     const quotaRes = await SlugRestPOST(quotaReq, { params: Promise.resolve({ slug: testSlug }) });
-    expect(quotaRes.headers.get("X-RateLimit-Limit")).toBe("100");
+    expect(Number(quotaRes.headers.get("X-RateLimit-Limit"))).toBeGreaterThanOrEqual(1_000_000);
     expect(quotaRes.headers.get("X-RateLimit-Remaining")).toBeDefined();
   });
 
@@ -236,7 +236,7 @@ describe("Dynamic Custom MCP & REST Platform with Multi-Auth, Shared Memory Vaul
     expect(getRes.status).toBe(200);
     const getData = await getRes.json();
     expect(getData.config.userId).toBe(testUserId);
-    expect(getData.stats.limit).toBe(100);
+    expect(getData.stats.limit).toBeGreaterThanOrEqual(1_000_000);
     expect(getData.endpoints.mcp).toContain(testSlug);
     expect(getData.endpoints.rest).toContain(testSlug);
 
