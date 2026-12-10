@@ -972,10 +972,9 @@ export default function ProfileDashboardPage() {
   const menuCategories = [
     { id: "profile", label: "Profile", icon: UserRound, badge: "Account" },
     { id: "memory", label: "Memory Vault", icon: Sparkles, badge: "Career Vault" },
-    { id: "mcp", label: "Dynamic MCP & REST", icon: Server, badge: "100/day" },
+    { id: "mcp", label: "Dynamic MCP & REST", icon: Server, badge: "Unlimited" },
     { id: "keys", label: "API Keys & Providers", icon: KeyRound, badge: "BYOK" },
     { id: "appearance", label: "Appearance", icon: Palette },
-    { id: "models", label: "AI Models", icon: Cpu },
     { id: "usage", label: "Plan & Usage", icon: CreditCard },
   ];
 
@@ -1205,22 +1204,20 @@ export default function ProfileDashboardPage() {
 
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white capitalize">
               {activeTab === "profile" && "Profile"}
-              {activeTab === "memory" && "Memory Vault"}
+              {(activeTab === "memory" || activeTab === "models") && "Memory Vault"}
               {activeTab === "mcp" && "Dynamic MCP & REST Server"}
               {activeTab === "keys" && "API Keys & Custom Providers"}
-              {activeTab === "appearance" && "Appearance & Theme"}
-              {activeTab === "models" && "Model Settings & Context"}
+              {activeTab === "appearance" && "Appearance & Preferences"}
               {activeTab === "usage" && "Plan & Usage"}
               {!["profile", "memory", "mcp", "keys", "appearance", "models", "usage"].includes(activeTab) && "Settings"}
             </h1>
             <p className="text-xs sm:text-sm text-neutral-400 mt-1">
               {activeTab === "profile" && "Your personal identity, links, target roles and contact information."}
-              {activeTab === "memory" && "Master career knowledge base in Markdown for grounding AI resumes and chat."}
-              {activeTab === "mcp" && "Your custom personal MCP server & REST endpoint with multi-auth, shared Memory Vault, and 100 requests/day quota."}
+              {(activeTab === "memory" || activeTab === "models") && "Master career knowledge base in Markdown for grounding AI resumes and chat."}
+              {activeTab === "mcp" && "Your custom personal MCP server & REST endpoint with multi-auth, shared Memory Vault, and unlimited MCP requests."}
               {activeTab === "keys" && "Manage your personal AI provider API keys and zero-knowledge encryption."}
-              {activeTab === "appearance" && "Customize your workspace theme, accents, and visual display."}
-              {activeTab === "models" && "Select default LLMs, reasoning parameters, and context limits."}
-              {activeTab === "usage" && "Review your quota, token consumption, and workspace tier."}
+              {activeTab === "appearance" && "Customize your workspace theme, accents, visual display, and default response language."}
+              {activeTab === "usage" && "Review your plan and unlimited MCP access."}
             </p>
           </div>
         </header>
@@ -1532,7 +1529,7 @@ export default function ProfileDashboardPage() {
             )}
 
             {/* ── TAB 2: MEMORY VAULT (MARKDOWN VIEWER & EDITOR) ───────────────── */}
-            {activeTab === "memory" && (
+            {(activeTab === "memory" || activeTab === "models") && (
               <div className="space-y-4">
                 {/* Stats & Actions Bar */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl border border-white/[0.08] bg-[#16161a] shadow-xl">
@@ -3883,82 +3880,29 @@ export default function ProfileDashboardPage() {
                       ))}
                     </div>
                   </div>
-                </div>
-              </div>
-            )}
 
-            {/* ── TAB 5: MODELS ────────────────────────────────────────────────── */}
-            {activeTab === "models" && (
-              <div className="rounded-2xl border border-white/[0.08] bg-[#16161a] p-5 sm:p-6 space-y-6 shadow-xl">
-                <div>
-                  <h2 className="text-sm font-semibold text-white">Default Model & Generation Parameters</h2>
-                  <p className="text-[11px] text-neutral-400 mt-0.5">
-                    Configure your primary AI assistant engine and context window.
-                  </p>
-                </div>
-
-                {/* Model Selector */}
-                <div className="space-y-2">
-                  <Label className="text-xs text-neutral-300">Default Model</Label>
-                  <Select
-                    value={settings.model}
-                    onValueChange={(val) => {
-                      updateSettings({ model: val });
-                      markChanged();
-                    }}
-                  >
-                    <SelectTrigger className="h-10 bg-[#1d1d23] border-white/10 text-xs">
-                      <SelectValue placeholder="Select model..." />
-                    </SelectTrigger>
-                    <SelectContent className="bg-[#18181c] border-white/10 text-white max-h-64">
-                      {AVAILABLE_MODELS.map((m) => (
-                        <SelectItem key={m.value} value={m.value} className="text-xs">
-                          {m.label} ({m.provider})
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                {/* Context Instructions */}
-                <div className="space-y-2 border-t border-white/[0.06] pt-4">
-                  <div className="flex items-center justify-between">
-                    <Label className="text-xs text-neutral-300">Custom Prompt Context & System Instructions</Label>
-                    <span className="text-[10px] text-neutral-400 font-mono">Passed to AI model</span>
+                  {/* Default Response Language */}
+                  <div className="space-y-2 border-t border-white/[0.06] pt-4">
+                    <Label className="text-xs text-neutral-300">Default Response Language</Label>
+                    <Select
+                      value={settings.defaultLanguage || "en"}
+                      onValueChange={(val) => {
+                        updateSettings({ defaultLanguage: val });
+                        markChanged();
+                      }}
+                    >
+                      <SelectTrigger className="h-10 bg-[#1d1d23] border-white/10 text-xs">
+                        <SelectValue placeholder="Select language..." />
+                      </SelectTrigger>
+                      <SelectContent className="bg-[#18181c] border-white/10 text-white max-h-64">
+                        {TRANSLATION_LANGUAGES.map((lang) => (
+                          <SelectItem key={lang.code} value={lang.code} className="text-xs">
+                            {lang.flag} {lang.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
-                  <Textarea
-                    rows={3}
-                    value={settings.contextWindow || ""}
-                    onChange={(e) => {
-                      updateSettings({ contextWindow: e.target.value });
-                      markChanged();
-                    }}
-                    placeholder="e.g. Always tailor technical descriptions for senior engineering roles..."
-                    className="bg-[#1d1d23] border-white/10 rounded-xl text-xs text-neutral-200 placeholder:text-neutral-500 focus-visible:ring-1 focus-visible:ring-white/20 resize-none"
-                  />
-                </div>
-
-                {/* Default Language */}
-                <div className="space-y-2 border-t border-white/[0.06] pt-4">
-                  <Label className="text-xs text-neutral-300">Default Response Language</Label>
-                  <Select
-                    value={settings.defaultLanguage || "en"}
-                    onValueChange={(val) => {
-                      updateSettings({ defaultLanguage: val });
-                      markChanged();
-                    }}
-                  >
-                    <SelectTrigger className="h-10 bg-[#1d1d23] border-white/10 text-xs">
-                      <SelectValue placeholder="Select language..." />
-                    </SelectTrigger>
-                    <SelectContent className="bg-[#18181c] border-white/10 text-white max-h-64">
-                      {TRANSLATION_LANGUAGES.map((lang) => (
-                        <SelectItem key={lang.code} value={lang.code} className="text-xs">
-                          {lang.flag} {lang.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
                 </div>
               </div>
             )}
